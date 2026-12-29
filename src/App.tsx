@@ -4,7 +4,7 @@ import { addRequest, addUndo, startLog } from './log';
 import { mississippiMarbles, replay, type EventLog, type Request } from './rules';
 import { ResultScreen } from './ResultScreen';
 import { SetupScreen } from './SetupScreen';
-import { loadGame, saveGame } from './storage';
+import { loadDraft, loadGame, saveDraft, saveGame } from './storage';
 import { keepAwake } from './wakeLock';
 
 // A function, because just reading localStorage throws when it is blocked.
@@ -15,7 +15,7 @@ export function App() {
   const [log, setLog] = useState<EventLog | null>(loaded.status === 'game' ? loaded.log : null);
   // Two quick taps can land before a redraw, so presses read the log from here.
   const latest = useRef(log);
-  const [settingUp, setSettingUp] = useState(false);
+  const [settingUp, setSettingUp] = useState(() => loadDraft(store) !== null);
   const [saved, setSaved] = useState(true);
   const state = useMemo(() => log && replay(log), [log]);
 
@@ -41,20 +41,28 @@ export function App() {
   };
   const press = (request: Request) => update(addRequest(latest.current!, Date.now(), request));
   const undo = () => update(addUndo(latest.current!, Date.now()));
+  const closeSetup = () => {
+    saveDraft(store, null);
+    setSettingUp(false);
+  };
   const start = (names: string[], target: number) => {
     update(startLog(names, target, Date.now()));
-    setSettingUp(false);
+    closeSetup();
   };
 
   if (!log || !state || settingUp) {
+    const initial = loadDraft(store) ?? {
+      names: state?.players.map((p) => p.name) ?? ['', ''],
+      target: String(state?.settings.target ?? mississippiMarbles.target),
+    };
     return (
       <SetupScreen
-        names={state?.players.map((p) => p.name) ?? []}
-        target={state?.settings.target ?? mississippiMarbles.target}
+        initial={initial}
+        onChange={(draft) => saveDraft(store, draft)}
         unreadable={!log && loaded.status === 'unreadable'}
         inProgress={!!state && state.phase !== 'over'}
         onStart={start}
-        onCancel={state ? () => setSettingUp(false) : null}
+        onCancel={state ? closeSetup : null}
       />
     );
   }

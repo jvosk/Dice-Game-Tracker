@@ -53,6 +53,35 @@ test('setup needs two different names, and keeps the seat order', async ({ page 
   await expect(page.getByTestId('standings')).toContainText('11,000 to win');
 });
 
+test('setup keeps what was typed when the page reloads', async ({ page }) => {
+  await page.goto('/');
+  await player(page, 1).fill('Ann');
+  await player(page, 2).fill('Ben');
+  await page.getByText('Add player').tap();
+  await player(page, 3).fill('Cat');
+  await page.getByText('Add player').tap();
+  await page.getByLabel('Points to win').fill('5000');
+  await page.reload();
+  await expect(player(page, 3)).toHaveValue('Cat');
+  await expect(player(page, 4)).toHaveValue('');
+  await expect(page.getByLabel('Points to win')).toHaveValue('5000');
+
+  // Once the game starts, a reload opens the game.
+  await page.getByRole('button', { name: 'Start game' }).tap();
+  await page.reload();
+  await expect(current(page)).toHaveText('Ann');
+
+  // Mid-game, a reload returns to the unfinished setup, and going back drops it.
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await player(page, 1).fill('Dan');
+  await page.reload();
+  await expect(player(page, 1)).toHaveValue('Dan');
+  await page.getByRole('button', { name: 'Back to the game' }).tap();
+  await expect(current(page)).toHaveText('Ann');
+  await page.reload();
+  await expect(current(page)).toHaveText('Ann');
+});
+
 test('scores a turn, banks it and moves on', async ({ page }) => {
   await start(page, ['Ann', 'Ben', 'Cat']);
   for (const label of ['Bank', '+die', 'Steal', 'Undo']) {

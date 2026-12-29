@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addRequest, addUndo, startLog } from '../../src/log';
-import { loadGame, saveGame, type Store } from '../../src/storage';
+import { loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
 
 function memory() {
   const data = new Map<string, string>();
   const store: Store = {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => void data.set(key, value),
+    removeItem: (key) => void data.delete(key),
   };
   return { data, open: () => store };
 }
@@ -49,5 +50,19 @@ describe('storage', () => {
       throw new Error('blocked');
     };
     expect(saveGame(blocked, startLog(['Ann', 'Ben'], 5_000, 1))).toBe(false);
+  });
+});
+
+describe('the setup draft', () => {
+  it('is kept until cleared, and ignored if damaged', () => {
+    const { data, open } = memory();
+    expect(loadDraft(open)).toBeNull();
+    const draft = { names: ['Ann', '', 'Cat'], target: '' };
+    saveDraft(open, draft);
+    expect(loadDraft(open)).toEqual(draft);
+    data.set('marbles.setup', '{"names":"Ann"}');
+    expect(loadDraft(open)).toBeNull();
+    saveDraft(open, null);
+    expect(data.size).toBe(0);
   });
 });

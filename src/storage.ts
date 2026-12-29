@@ -5,9 +5,10 @@ import { replay, type EventLog } from './rules';
  * game never overwrites an earlier one. CURRENT holds the key of the open game.
  */
 const CURRENT = 'marbles.current';
+const DRAFT = 'marbles.setup';
 const gameKey = (log: EventLog) => `marbles.game.${log[0]!.at}`;
 
-export type Store = Pick<Storage, 'getItem' | 'setItem'>;
+export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export type Loaded =
   | { status: 'none' }
@@ -36,5 +37,39 @@ export function saveGame(store: () => Store, log: EventLog): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** What has been typed on the setup screen, including blank rows. */
+export interface SetupDraft {
+  names: string[];
+  target: string;
+}
+
+/**
+ * Phones discard pages in the background, so an unfinished setup is saved too.
+ * There is only a draft while the setup screen is open with changes on it.
+ */
+export function loadDraft(store: () => Store): SetupDraft | null {
+  try {
+    const { names, target } = JSON.parse(store().getItem(DRAFT) ?? 'null');
+    const valid =
+      Array.isArray(names) &&
+      names.length >= 2 &&
+      names.every((name) => typeof name === 'string') &&
+      typeof target === 'string';
+    return valid ? { names, target } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Null clears the draft. Losing one is minor, so a refusal is ignored. */
+export function saveDraft(store: () => Store, draft: SetupDraft | null): void {
+  try {
+    if (draft) store().setItem(DRAFT, JSON.stringify(draft));
+    else store().removeItem(DRAFT);
+  } catch {
+    // Setup still works; it just won't survive a reload.
   }
 }

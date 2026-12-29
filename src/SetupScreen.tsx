@@ -1,20 +1,28 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { SetupDraft } from './storage';
 
 interface Props {
-  names: string[];
-  target: number;
+  /** Read once, when the screen opens. */
+  initial: SetupDraft;
+  onChange: (draft: SetupDraft) => void;
   unreadable: boolean;
   inProgress: boolean;
   onStart: (names: string[], target: number) => void;
   onCancel: (() => void) | null;
 }
 
-export function SetupScreen({ names, target, unreadable, inProgress, onStart, onCancel }: Props) {
+export function SetupScreen(props: Props) {
+  const { initial, onChange, unreadable, inProgress, onStart, onCancel } = props;
   // Each row keeps its own id, so an input follows its name when rows move.
-  const [rows, setRows] = useState(() =>
-    (names.length ? names : ['', '']).map((name, id) => ({ id, name })),
-  );
-  const [targetText, setTargetText] = useState(String(target));
+  const [rows, setRows] = useState(() => initial.names.map((name, id) => ({ id, name })));
+  const [targetText, setTargetText] = useState(initial.target);
+
+  // Saved on every change, because a phone may discard the page without warning.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) onChange({ names: rows.map((row) => row.name), target: targetText });
+    opened.current = true;
+  }, [rows, targetText]);
 
   const players = rows.map((row) => row.name.trim()).filter(Boolean);
   const targetValue = /^\d{1,7}$/.test(targetText) ? Number(targetText) : 0;
