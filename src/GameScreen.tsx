@@ -1,17 +1,22 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { dice, hint, lastAction, meldLabels, nameOf, points, stillNeeds } from './describe';
 import { Keypad } from './Keypad';
-import type { EventLog, GameState, Request } from './rules';
+import { colourOf, Plot } from './Plot';
+import { chartLines, type EventLog, type GameState, type Request } from './rules';
 
 export interface ScreenProps {
   log: EventLog;
   state: GameState;
   onPress: (request: Request) => void;
   onUndo: () => void;
-  onNewGame: () => void;
+  onChart: () => void;
 }
 
-export function GameScreen({ log, state, onPress, onUndo, onNewGame }: ScreenProps) {
+interface Props extends ScreenProps {
+  onSettings: () => void;
+}
+
+export function GameScreen({ log, state, onPress, onUndo, onChart, onSettings }: Props) {
   const { tiebreak } = state;
   const player = state.players.find((p) => p.id === state.currentPlayerId)!;
   return (
@@ -33,11 +38,15 @@ export function GameScreen({ log, state, onPress, onUndo, onNewGame }: ScreenPro
       <section class="players" data-testid="standings">
         <div class="heading">
           <h2>{standingsTitle(state)}</h2>
-          <button type="button" onClick={onNewGame}>
-            New game
+          <button type="button" onClick={onChart}>
+            Chart
+          </button>
+          <button type="button" onClick={onSettings}>
+            Settings
           </button>
         </div>
         {tiebreak ? <TiebreakPlayers state={state} /> : <Standings state={state} />}
+        <LiveChart state={state} onOpen={onChart} />
       </section>
       <p class="last" data-testid="last">
         {lastAction(log)}
@@ -94,17 +103,66 @@ function standingsTitle({ phase, settings }: GameState): string {
   }
 }
 
+/** Past this many players, one column would leave the chart too little room. */
+const ONE_COLUMN = 5;
+
+/** Rows for a list of `count` players, filled down the first column, then the second. */
+function columns(count: number) {
+  if (count <= ONE_COLUMN) return {};
+  return { class: 'two', style: { gridTemplateRows: `repeat(${Math.ceil(count / 2)}, auto)` } };
+}
+
+/** The smallest height, in pixels, at which the lines can still be told apart. */
+const MIN_CHART = 80;
+
+/** The chart in whatever room the player list leaves. The list is its legend. */
+function LiveChart({ state, onOpen }: { state: GameState; onOpen: () => void }) {
+  const box = useRef<HTMLButtonElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = box.current!;
+      setSize({ width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const { tiebreak } = state;
+  const lines = chartLines(state).filter(
+    (line) => !tiebreak || tiebreak.players.some((p) => p.id === line.playerId),
+  );
+  const fits = size.height >= MIN_CHART;
+  return (
+    <button
+      type="button"
+      class="live"
+      ref={box}
+      aria-label="Open the score chart"
+      disabled={!fits}
+      onClick={onOpen}
+    >
+      {fits && <Plot state={state} lines={lines} compact {...size} />}
+    </button>
+  );
+}
+
 function Standings({ state }: { state: GameState }) {
   const { lastTurnsDue, players, currentPlayerId } = state;
   const list = useCurrentInView(currentPlayerId);
+  const compact = players.length > ONE_COLUMN;
   return (
-    <ul ref={list}>
+    <ul ref={list} {...columns(players.length)}>
       {players.map((p) => (
         <li key={p.id} aria-current={p.id === currentPlayerId}>
+          <i style={{ background: colourOf(p) }} />
           <span class="name">{p.name}</span>
-          {lastTurnsDue.includes(p.id) && <small>last turn</small>}
+          {lastTurnsDue.includes(p.id) && <small>{compact ? 'last' : 'last turn'}</small>}
           {!p.onBoard && <small>not open</small>}
-          <strong>{points(p.score)}</strong>
+          {/* A player who isn't open always has zero, so a narrow column leaves it out. */}
+          {(p.onBoard || !compact) && <strong>{points(p.score)}</strong>}
         </li>
       ))}
     </ul>
@@ -113,10 +171,12 @@ function Standings({ state }: { state: GameState }) {
 
 function TiebreakPlayers({ state }: { state: GameState }) {
   const list = useCurrentInView(state.currentPlayerId);
+  const tied = state.tiebreak!.players;
   return (
-    <ul ref={list}>
-      {state.tiebreak!.players.map((p) => (
+    <ul ref={list} {...columns(tied.length)}>
+      {tied.map((p) => (
         <li key={p.id} aria-current={p.id === state.currentPlayerId} class={p.in ? '' : 'out'}>
+          <i style={{ background: colourOf(state.players.find(({ id }) => id === p.id)!) }} />
           <span class="name">{nameOf(state, p.id)}</span>
           <strong>{p.in ? 'In' : 'Out'}</strong>
         </li>

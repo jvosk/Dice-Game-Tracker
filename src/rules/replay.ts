@@ -50,13 +50,20 @@ const newTurn: TurnState = {
   fourTwos: false,
 };
 
-const newPlayer = ({ id, name }: NewPlayer): PlayerState => ({
+const newPlayer = ({ id, name }: NewPlayer, colour: number): PlayerState => ({
   id,
   name,
   score: 0,
   onBoard: false,
   turnsOnBoard: 0,
+  colour,
 });
+
+function freeColour(players: readonly PlayerState[]): number {
+  let colour = 0;
+  while (players.some((p) => p.colour === colour)) colour++;
+  return colour;
+}
 
 /** The events still in effect, oldest first: undone events and undos are skipped. */
 function applied(log: EventLog): GameEvent[] {
@@ -154,6 +161,12 @@ function bankStillWins({ bank, players, settings }: Game): boolean {
   return !!bank?.winning && !!owner && owner.score >= settings.target;
 }
 
+function startFinalRound(game: Game): void {
+  game.phase = 'finalRound';
+  game.finalTarget = game.settings.target;
+  game.due = lastTurns(game);
+}
+
 function apply(game: Game, event: Request): void {
   switch (event.type) {
     case 'meld':
@@ -180,17 +193,23 @@ function apply(game: Game, event: Request): void {
     case 'pass':
       return finishGame(game, seatsAfter(game, game.currentId!));
     case 'settings':
-      game.latest = { ...game.latest, ...event.changes };
-      if (game.turn.last === null) game.settings = game.latest;
-      return;
+      return changeSettings(game, event.changes);
     case 'addPlayer':
-      game.players = [...game.players, newPlayer(event.player)];
+      game.players = [...game.players, newPlayer(event.player, freeColour(game.players))];
       return;
     case 'renamePlayer':
       return updatePlayer(game, event.playerId, () => ({ name: event.name }));
     case 'removePlayer':
       return removePlayer(game, event.playerId);
   }
+}
+
+function changeSettings(game: Game, changes: Partial<Settings>): void {
+  game.latest = { ...game.latest, ...changes };
+  if (game.turn.last !== null) return;
+  // A new target can't call off a final round that is already on.
+  if (finalRoundStarting(game) && 'target' in changes) startFinalRound(game);
+  game.settings = game.latest;
 }
 
 function updatePlayer(
@@ -232,13 +251,40 @@ function applyFourTwos(game: Game): void {
 
 function endTurn(game: Game, banked: boolean): void {
   const id = game.currentId!;
-  const { total, fourTwos } = game.turn;
-  game.turns = [
-    ...game.turns,
-    { playerId: id, outcome: banked ? 'banked' : fourTwos ? 'wiped' : 'busted', total },
-  ];
-  if (game.tiebreak) endTiebreakTurn(game, banked);
-  else endRegularTurn(game, banked);
+  const { total, fourTwos, stolen } = game.turn;
+  const record = {
+    playerId: id,
+    outcome: banked ? 'banked' : fourTwos ? 'wiped' : 'busted',
+    total,
+    steal: stolen !== null,
+    stolen: false,
+    tiebreak: game.tiebreak !== null,
+    round: roundOf(game, id),
+  } as const;
+  const { score } = game.players.find((p) => p.id === id)!;
+  const { turns } = game;
+
+  if (game.tiebreak) {
+    game.turns = [...turns, { ...record, score }];
+    return endTiebreakTurn(game, banked);
+  }
+  // Only the turn just before can be stolen, so it is always the latest record.
+  const earlier =
+    banked && stolen
+      ? turns.with(-1, { ...turns.at(-1)!, stolen: true, score: turns.at(-1)!.score - stolen.points })
+      : turns;
+  game.turns = [...earlier, { ...record, score: banked ? score + total : score }];
+  endRegularTurn(game, banked);
+}
+
+function roundOf({ turns, tiebreak }: Game, id: PlayerId): number {
+  const own = turns.findLast((t) => t.playerId === id);
+  if (tiebreak && !own?.tiebreak) {
+    // The tiebreak starts level, whoever had one turn fewer in the game.
+    return Math.max(0, ...turns.filter((t) => !t.tiebreak).map((t) => t.round)) + 1;
+  }
+  // Late joiners sit last, so their first turn is in the same round as the one before it.
+  return own ? own.round + 1 : (turns.at(-1)?.round ?? 1);
 }
 
 function endRegularTurn(game: Game, banked: boolean): void {
@@ -248,9 +294,7 @@ function endRegularTurn(game: Game, banked: boolean): void {
 
   // Whatever is left of a winning bank is now safe, so this was a last turn.
   if (game.phase === 'play' && !(banked && turn.stolen) && bankStillWins(game)) {
-    game.phase = 'finalRound';
-    game.finalTarget = settings.target;
-    game.due = lastTurns(game);
+    startFinalRound(game);
   }
   game.due = game.due.filter((other) => other !== id);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addRequest, addUndo, startLog } from '../../src/log';
+import { addRequest, addUndo, nextPlayerId, startLog } from '../../src/log';
 import { loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
 
 function memory() {
@@ -14,6 +14,14 @@ function memory() {
 
 describe('the log', () => {
   const log = startLog(['Ann', 'Ben'], 5_000, 1);
+
+  it('never reuses a player id, even after an undo or a removal', () => {
+    expect(nextPlayerId(log)).toBe('p3');
+    const player = { id: 'p3', name: 'Cat' };
+    const joined = addRequest(log, 2, { type: 'addPlayer', player });
+    expect(nextPlayerId(addUndo(joined, 3))).toBe('p4');
+    expect(nextPlayerId(addRequest(joined, 3, { type: 'removePlayer', playerId: 'p3' }))).toBe('p4');
+  });
 
   it('leaves refused input out', () => {
     expect(addRequest(log, 2, { type: 'bank' })).toBe(log);

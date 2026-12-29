@@ -1,6 +1,8 @@
 import { diceNeeded } from './melds';
 import type { Action, GameState, Request } from './types';
 
+export const MAX_PLAYERS = 10;
+
 /** Why the app must refuse this press or edit, or null if it is accepted. */
 export function refusal(state: GameState, request: Request): string | null {
   const known = (id: string) => state.players.some((p) => p.id === id);
@@ -11,6 +13,7 @@ export function refusal(state: GameState, request: Request): string | null {
       return known(request.playerId) ? null : 'No such player';
     case 'addPlayer':
       if (known(request.player.id)) return 'Already playing';
+      if (state.players.length >= MAX_PLAYERS) return `A game has at most ${MAX_PLAYERS} players`;
       return state.phase === 'play' ? null : 'No one can join once the final round has started';
     case 'removePlayer':
       if (!known(request.playerId)) return 'No such player';

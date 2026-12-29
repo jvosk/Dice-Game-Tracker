@@ -5,6 +5,7 @@ import {
   type GameState,
   type Meld,
   type PlayerId,
+  type Settings,
 } from './rules';
 
 export const points = (n: number) => n.toLocaleString('en-US');
@@ -90,6 +91,33 @@ export function hint(state: GameState): string | null {
   return banked && !tiebreak ? 'Opening turn: can’t be stolen' : null;
 }
 
+export const settingLabels: Record<keyof Settings, string> = {
+  target: 'Points to win',
+  openingScore: 'Points to open',
+  single1: 'Single 1',
+  single5: 'Single 5',
+  triples: 'Triple values',
+  ofAKind: 'Four or more of a kind',
+  fixedOfAKind: 'Fixed values',
+  straight: 'Straight',
+  threePairs: 'Three pairs',
+  fourTwosWipe: 'Four 2s wipe the score',
+  reopenAfterWipe: 'Open again after a wipe',
+  mercyTurns: 'Turns before a mercy steal',
+  stealOpeningTurns: 'Opening turns can be stolen',
+  tiebreak: 'Tie for highest',
+};
+
+function describeChanges(changes: Partial<Settings>): string {
+  const [first, ...others] = Object.entries(changes) as [keyof Settings, unknown][];
+  if (!first || others.length) return 'Settings changed';
+  const [key, value] = first;
+  const label = settingLabels[key];
+  if (typeof value === 'number') return `${label}: ${points(value)}`;
+  if (typeof value === 'boolean') return `${label}: ${value ? 'on' : 'off'}`;
+  return `${label} changed`;
+}
+
 /** The latest thing that happened, for spotting a wrong key. */
 export function lastAction(log: EventLog): string {
   const last = log.at(-1)!;
@@ -132,7 +160,7 @@ function describe(event: GameEvent, before: GameState, after: GameState | null):
     case 'removePlayer':
       return `${nameOf(before, event.playerId)} removed`;
     case 'settings':
-      return 'Settings changed';
+      return describeChanges(event.changes);
     case 'start':
     case 'undo':
       return '';

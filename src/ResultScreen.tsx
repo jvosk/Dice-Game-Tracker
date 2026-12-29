@@ -1,7 +1,11 @@
 import { lastAction, nameOf, points } from './describe';
 import type { ScreenProps } from './GameScreen';
 
-export function ResultScreen({ log, state, onUndo, onNewGame }: ScreenProps) {
+interface Props extends ScreenProps {
+  onNewGame: () => void;
+}
+
+export function ResultScreen({ log, state, onUndo, onChart, onNewGame }: Props) {
   const winners = state.winnerIds.map((id) => nameOf(state, id));
   const ranked = [...state.players].sort((a, b) => b.score - a.score);
   return (
@@ -28,6 +32,9 @@ export function ResultScreen({ log, state, onUndo, onNewGame }: ScreenProps) {
       <p class="last" data-testid="last">
         {lastAction(log)}
       </p>
+      <button type="button" class="wide" onClick={onChart}>
+        Score chart
+      </button>
       <button type="button" class="wide" onClick={onUndo}>
         Undo
       </button>

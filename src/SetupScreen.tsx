@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { MAX_PLAYERS } from './rules';
 import type { SetupDraft } from './storage';
 
 interface Props {
@@ -6,13 +7,15 @@ interface Props {
   initial: SetupDraft;
   onChange: (draft: SetupDraft) => void;
   unreadable: boolean;
+  /** The other rules differ from the standard ones, and will carry over. */
+  houseRules: boolean;
   inProgress: boolean;
   onStart: (names: string[], target: number) => void;
   onCancel: (() => void) | null;
 }
 
 export function SetupScreen(props: Props) {
-  const { initial, onChange, unreadable, inProgress, onStart, onCancel } = props;
+  const { initial, onChange, unreadable, houseRules, inProgress, onStart, onCancel } = props;
   // Each row keeps its own id, so an input follows its name when rows move.
   const [rows, setRows] = useState(() => initial.names.map((name, id) => ({ id, name })));
   const [targetText, setTargetText] = useState(initial.target);
@@ -30,6 +33,8 @@ export function SetupScreen(props: Props) {
   const problem =
     players.length < 2
       ? 'Enter at least two names'
+      : players.length > MAX_PLAYERS
+        ? `A game has at most ${MAX_PLAYERS} players`
       : new Set(players.map((name) => name.toLowerCase())).size < players.length
         ? 'Two players have the same name'
         : targetValue === 0
@@ -91,7 +96,7 @@ export function SetupScreen(props: Props) {
             </li>
           ))}
         </ol>
-        <button type="button" class="wide" onClick={add}>
+        <button type="button" class="wide" disabled={rows.length >= MAX_PLAYERS} onClick={add}>
           Add player
         </button>
 
@@ -104,6 +109,10 @@ export function SetupScreen(props: Props) {
             onInput={(event) => setTargetText(event.currentTarget.value.replace(/\D/g, ''))}
           />
         </label>
+
+        {houseRules && (
+          <p>Your other rule changes carry over. Edit them under Settings in the game.</p>
+        )}
 
         <footer>
           <p>{problem ?? (inProgress ? 'Starting ends the game in progress.' : '')}</p>

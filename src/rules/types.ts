@@ -73,6 +73,8 @@ export interface PlayerState {
   onBoard: boolean;
   /** Turns taken after the opening turn, for the mercy rule. */
   turnsOnBoard: number;
+  /** The lowest line colour that was free when they joined, from 0. */
+  colour: number;
 }
 
 export interface Pool {
@@ -103,6 +105,15 @@ export interface TurnRecord {
   outcome: 'banked' | 'busted' | 'wiped';
   /** Whole turn total, including any stolen pool. */
   total: number;
+  /** True if the turn began by stealing. */
+  steal: boolean;
+  /** True once the next player has banked this turn's points as their own. */
+  stolen: boolean;
+  tiebreak: boolean;
+  /** Counts the player's own turns, but starts at the current round for a late joiner. */
+  round: number;
+  /** The player's game score after this turn, less any points stolen since. */
+  score: number;
 }
 
 export interface TiebreakState {

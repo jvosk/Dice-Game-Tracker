@@ -95,7 +95,8 @@ Game rules are still left to the players, with two exceptions: in a tiebreak, Ba
 | --- | --- |
 | Header | Player, banked score, points to open or to win |
 | Turn | Turn total, dice left, melds keyed, pool being stolen |
-| Standings | All scores, who is on the board, final round status |
+| Standings | All scores, who is on the board, final round status. Two columns from six players |
+| Live chart | Each player’s line, in the colour beside their name in the standings. No busts or steals. It zooms to the highest score so far, and shows the target line once someone is three quarters of the way there; tap it for the full chart |
 | Last action | The most recent event, so a wrong key is easy to spot |
 | Hints | Hot dice, mercy steal available, opening turn (can’t be stolen) |
 
@@ -117,10 +118,10 @@ Under the cut-throat setting, only the players tied for highest after the final 
 
 | Left | Middle | Right |
 | --- | --- | --- |
-| 1 | 5 | +die |
+| 1 | 5 | Steal / → (next throw) |
 | 111 | 222 | 333 |
 | 444 | 555 | 666 |
-| Straight | 3 pairs | Steal / Next |
+| Straight | 3 pairs | +die |
 | Undo | Bust | Bank |
 
 The wireless numpad is optional and does the same actions; see the keying section. The chart and settings open from the standings area, away from the scoring buttons.
@@ -283,6 +284,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Removing down to one player | That player wins; Undo reverts it |
 | Removing a player with a winning score in the final round | If nobody left has a winning score, regular play resumes |
 | Four, five, six of a kind | Doubling; fixed or linear as options |
+| Players | 2 to 10 |
 | Late joiner | Starts at zero, must open, joins at the end of the order; not allowed once the final round starts |
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |
 | Penalty below zero (later) | Not allowed (advanced toggle) |
