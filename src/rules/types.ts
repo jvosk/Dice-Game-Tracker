@@ -16,6 +16,8 @@ export interface Settings {
   fourTwosWipe: boolean;
   reopenAfterWipe: boolean;
   mercyTurns: number;
+  /** Off by default: Steal is refused after a player's opening turn. */
+  stealOpeningTurns: boolean;
   tiebreak: 'cutThroat' | 'casual';
 }
 
@@ -34,6 +36,9 @@ export type Action =
   | { type: 'bank' }
   | { type: 'bust' }
   | { type: 'pass' };
+
+/** Everything that can be refused: presses, plus edits to the game. */
+export type Request = Exclude<EventBody, { type: 'start' } | { type: 'undo' }>;
 
 export interface NewPlayer {
   id: PlayerId;
@@ -85,6 +90,10 @@ export interface TurnState {
   stolen: Pool | null;
   total: number;
   diceLeft: number;
+  /** The latest press this turn; null before the first. */
+  last: 'steal' | 'next' | 'meld' | null;
+  /** The dice an extra die would match, or null if `*` can't follow. */
+  matching: { face: Face; count: number } | null;
   /** Four 2s with the wipe on: only Bust or Undo is accepted. */
   fourTwos: boolean;
 }
@@ -104,7 +113,10 @@ export interface TiebreakState {
 }
 
 export interface GameState {
+  /** The settings in force for the current turn. */
   settings: Settings;
+  /** Settings changed mid-turn, which apply from the next turn. */
+  nextSettings: Settings | null;
   phase: Phase;
   /** Seat order. */
   players: readonly PlayerState[];

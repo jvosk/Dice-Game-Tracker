@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Game } from './game';
+import { anySteal, Game } from './game';
 
 describe('scoring melds', () => {
   it('scores four 1s as 1,000, using 4 dice', () => {
@@ -51,7 +51,7 @@ describe('four 2s', () => {
   });
 
   it('leaves the previous player their turn when rolled during a steal', () => {
-    const game = new Game().press('1 1 bank').press('steal 2 * bust'); // 1,000 with six dice
+    const game = new Game(anySteal).press('1 1 bank').press('steal 2 * bust'); // 1,000 with six dice
     expect(game.scores).toEqual({ a: 1_000, b: 0, c: 0 });
     expect(game.state.pool).toBeNull();
   });
@@ -63,7 +63,7 @@ describe('dice left', () => {
   });
 
   it('gives a stealer all six when every die scored before the bank', () => {
-    expect(new Game().press('7 bank').state.pool).toMatchObject({ points: 2_000, diceLeft: 6 });
+    expect(new Game(anySteal).press('7 bank').state.pool).toMatchObject({ points: 2_000, diceLeft: 6 });
   });
 });
 
@@ -93,13 +93,20 @@ describe('impossible input', () => {
     expect(new Game().accepts('steal')).toBe(false);
     expect(new Game().accepts('next')).toBe(false);
     expect(new Game().press('0 next').accepts('next')).toBe(false);
-    expect(new Game().press('6 bank steal').accepts('next')).toBe(false);
+    expect(new Game(anySteal).press('6 bank steal').accepts('next')).toBe(false);
     expect(new Game().press('0').accepts('next')).toBe(true);
   });
 
   it('refuses Bank before the player has keyed a meld', () => {
     expect(new Game().accepts('bank')).toBe(false);
-    expect(new Game().press('6 bank steal').accepts('bank')).toBe(false);
-    expect(new Game().press('6 bank steal 0').accepts('bank')).toBe(true);
+    expect(new Game(anySteal).press('6 bank steal').accepts('bank')).toBe(false);
+    expect(new Game(anySteal).press('6 bank steal 0').accepts('bank')).toBe(true);
+  });
+
+  it('refuses Bank straight after Next, until that throw scores', () => {
+    const game = new Game().press('6 next');
+    expect(game.accepts('bank')).toBe(false);
+    expect(game.accepts('bust')).toBe(true);
+    expect(game.press('0').accepts('bank')).toBe(true);
   });
 });

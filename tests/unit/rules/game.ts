@@ -3,6 +3,7 @@ import {
   refusal,
   replay,
   type Action,
+  type Request,
   type EventBody,
   type Face,
   type GameEvent,
@@ -40,6 +41,9 @@ export function action(key: string): Action {
       throw new Error(`Unknown key in test: ${key}`);
   }
 }
+
+/** For tests about something else, where the first bank of the game is stolen. */
+export const anySteal = { stealOpeningTurns: true } as const;
 
 /** Builds an event log. It knows no rules; every answer comes from replay. */
 export class Game {
@@ -97,7 +101,11 @@ export class Game {
   }
 
   accepts(key: string): boolean {
-    return refusal(this.state, action(key)) === null;
+    return this.allows(action(key));
+  }
+
+  allows(request: Request): boolean {
+    return refusal(this.state, request) === null;
   }
 
   private append(body: EventBody): number {

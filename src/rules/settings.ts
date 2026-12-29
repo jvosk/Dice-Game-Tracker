@@ -13,5 +13,6 @@ export const mississippiMarbles: Settings = {
   fourTwosWipe: true,
   reopenAfterWipe: true,
   mercyTurns: 3,
+  stealOpeningTurns: false,
   tiebreak: 'cutThroat',
 };
