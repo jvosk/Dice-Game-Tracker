@@ -10,6 +10,7 @@
   --gold: #f2c14e;
   --bank: #257a4c;
   --bust: #a8443a;
+  --next: #2f6299;
 }
 
 * {
@@ -93,6 +94,10 @@ button:disabled {
 
 .bust:enabled {
   background: var(--bust);
+}
+
+.next:enabled {
+  background: var(--next);
 }
 
 .steal:enabled {
