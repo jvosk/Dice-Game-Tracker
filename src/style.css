@@ -7,10 +7,10 @@
   --muted: #a9bdb5;
   --panel: #1d322c;
   --key: #2b463e;
+  --next: #2f6299;
   --gold: #f2c14e;
   --bank: #257a4c;
   --bust: #a8443a;
-  --next: #2f6299;
 }
 
 * {
@@ -96,13 +96,13 @@ button:disabled {
   background: var(--bust);
 }
 
-.next:enabled {
-  background: var(--next);
-}
-
 .steal:enabled {
   background: var(--gold);
   color: #14231f;
+}
+
+.next:enabled {
+  background: var(--next);
 }
 
 .wide {
