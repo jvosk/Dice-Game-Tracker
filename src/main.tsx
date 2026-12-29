@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { DeviceCheck } from './DeviceCheck';
+import { App } from './App';
 import './style.css';
 
-render(<DeviceCheck />, document.getElementById('app')!);
+render(<App />, document.getElementById('app')!);

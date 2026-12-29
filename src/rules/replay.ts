@@ -113,15 +113,17 @@ export function replay(log: EventLog): GameState {
 
 function view(game: Game): GameState {
   const { settings, latest, players, currentId, turn, turns, tiebreak, winnerIds } = game;
+  const starting = finalRoundStarting(game);
   return {
     settings,
     nextSettings: latest === settings ? null : latest,
-    phase: finalRoundStarting(game) ? 'finalRound' : game.phase,
+    phase: starting ? 'finalRound' : game.phase,
     players,
     currentPlayerId: currentId,
     turn,
     pool: turn.last === null ? stealable(game) : null,
     turns,
+    lastTurnsDue: starting ? lastTurns(game) : game.phase === 'finalRound' ? game.due : [],
     tiebreak,
     winnerIds,
   };
@@ -140,6 +142,11 @@ function finalRoundStarting(game: Game): boolean {
   const { phase, bank, turn } = game;
   if (phase !== 'play' || !bank?.winning || turn.stolen) return false;
   return bankStillWins(game) && (turn.last !== null || !stealable(game));
+}
+
+/** Everyone but the player whose winning bank started the final round. */
+function lastTurns(game: Game): PlayerId[] {
+  return seatsAfter(game, game.bank!.playerId).slice(0, -1);
 }
 
 function bankStillWins({ bank, players, settings }: Game): boolean {
@@ -243,7 +250,7 @@ function endRegularTurn(game: Game, banked: boolean): void {
   if (game.phase === 'play' && !(banked && turn.stolen) && bankStillWins(game)) {
     game.phase = 'finalRound';
     game.finalTarget = settings.target;
-    game.due = seatsAfter(game, game.bank!.playerId).slice(0, -1);
+    game.due = lastTurns(game);
   }
   game.due = game.due.filter((other) => other !== id);
 
