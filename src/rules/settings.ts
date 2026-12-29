@@ -16,3 +16,10 @@ export const mississippiMarbles: Settings = {
   stealOpeningTurns: false,
   tiebreak: 'cutThroat',
 };
+
+/** True if two sets of rules differ at most in the target, which setup asks for. */
+export function sameRules(a: Settings, b: Settings): boolean {
+  return (Object.keys(b) as (keyof Settings)[]).every(
+    (key) => key === 'target' || JSON.stringify(a[key]) === JSON.stringify(b[key]),
+  );
+}

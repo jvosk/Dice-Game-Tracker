@@ -103,6 +103,15 @@ export interface TurnRecord {
   outcome: 'banked' | 'busted' | 'wiped';
   /** Whole turn total, including any stolen pool. */
   total: number;
+  /** True if the turn began by stealing. */
+  steal: boolean;
+  /** True once the next player has banked this turn's points as their own. */
+  stolen: boolean;
+  tiebreak: boolean;
+  /** Counts the player's own turns, but starts at the current round for a late joiner. */
+  round: number;
+  /** The player's game score after this turn, less any points stolen since. */
+  score: number;
 }
 
 export interface TiebreakState {

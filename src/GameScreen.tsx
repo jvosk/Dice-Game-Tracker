@@ -8,10 +8,14 @@ export interface ScreenProps {
   state: GameState;
   onPress: (request: Request) => void;
   onUndo: () => void;
-  onNewGame: () => void;
+  onChart: () => void;
 }
 
-export function GameScreen({ log, state, onPress, onUndo, onNewGame }: ScreenProps) {
+interface Props extends ScreenProps {
+  onSettings: () => void;
+}
+
+export function GameScreen({ log, state, onPress, onUndo, onChart, onSettings }: Props) {
   const { tiebreak } = state;
   const player = state.players.find((p) => p.id === state.currentPlayerId)!;
   return (
@@ -33,8 +37,11 @@ export function GameScreen({ log, state, onPress, onUndo, onNewGame }: ScreenPro
       <section class="players" data-testid="standings">
         <div class="heading">
           <h2>{standingsTitle(state)}</h2>
-          <button type="button" onClick={onNewGame}>
-            New game
+          <button type="button" onClick={onChart}>
+            Chart
+          </button>
+          <button type="button" onClick={onSettings}>
+            Settings
           </button>
         </div>
         {tiebreak ? <TiebreakPlayers state={state} /> : <Standings state={state} />}

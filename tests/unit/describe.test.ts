@@ -84,6 +84,12 @@ describe('lastAction', () => {
     expect(last(new Game().press('6 next'))).toBe('A throws 3 dice');
   });
 
+  it('names a single changed setting', () => {
+    expect(last(new Game().change({ target: 5_000 }))).toBe('Points to win: 5,000');
+    expect(last(new Game().change({ fourTwosWipe: false }))).toBe('Four 2s wipe the score: off');
+    expect(last(new Game().change({ target: 1, single5: 0 }))).toBe('Settings changed');
+  });
+
   it('describes what was undone', () => {
     const game = new Game().press('6 * bank').undo();
     expect(last(game)).toBe('Undid: A banked 1,200');

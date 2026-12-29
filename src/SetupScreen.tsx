@@ -6,13 +6,15 @@ interface Props {
   initial: SetupDraft;
   onChange: (draft: SetupDraft) => void;
   unreadable: boolean;
+  /** The other rules differ from the standard ones, and will carry over. */
+  houseRules: boolean;
   inProgress: boolean;
   onStart: (names: string[], target: number) => void;
   onCancel: (() => void) | null;
 }
 
 export function SetupScreen(props: Props) {
-  const { initial, onChange, unreadable, inProgress, onStart, onCancel } = props;
+  const { initial, onChange, unreadable, houseRules, inProgress, onStart, onCancel } = props;
   // Each row keeps its own id, so an input follows its name when rows move.
   const [rows, setRows] = useState(() => initial.names.map((name, id) => ({ id, name })));
   const [targetText, setTargetText] = useState(initial.target);
@@ -103,6 +105,10 @@ export function SetupScreen(props: Props) {
             onInput={(event) => setTargetText(event.currentTarget.value.replace(/\D/g, ''))}
           />
         </label>
+
+        {houseRules && (
+          <p>Your other rule changes carry over. Edit them under Settings in the game.</p>
+        )}
 
         <footer>
           <p>{problem ?? (inProgress ? 'Starting ends the game in progress.' : '')}</p>

@@ -198,6 +198,12 @@ describe('final round', () => {
     expect(game.press('bust').state).toMatchObject({ phase: 'over', winnerIds: ['a'] });
   });
 
+  it('carries on when the target is raised right after a winning opening turn', () => {
+    const game = new Game({ target: 1_000 }).press('1 * bank').change({ target: 5_000 });
+    expect(game.state).toMatchObject({ phase: 'finalRound', lastTurnsDue: ['b', 'c'] });
+    expect(game.press('bust bust').state).toMatchObject({ phase: 'over', winnerIds: ['a'] });
+  });
+
   it('refuses new players once it has started', () => {
     const join = { type: 'addPlayer', player: { id: 'd', name: 'D' } } as const;
     expect(winningBank().allows(join)).toBe(true);
