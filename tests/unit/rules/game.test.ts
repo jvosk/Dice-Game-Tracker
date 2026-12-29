@@ -371,3 +371,15 @@ describe('a tie for highest', () => {
     expect(game.state).toMatchObject({ phase: 'over', currentPlayerId: null, winnerIds: ['c'] });
   });
 });
+
+describe('last turns due', () => {
+  it('lists who has yet to finish a last turn, once the final round is on', () => {
+    const game = new Game({ target: 500 }).press('bust 0');
+    expect(game.state.lastTurnsDue).toEqual([]);
+    game.press('1 bank');
+    expect(game.state.lastTurnsDue).toEqual(['c', 'a']);
+    expect(game.press('0').state.lastTurnsDue).toEqual(['c', 'a']);
+    expect(game.press('bust').state.lastTurnsDue).toEqual(['a']);
+    expect(game.press('bust').state.lastTurnsDue).toEqual([]);
+  });
+});

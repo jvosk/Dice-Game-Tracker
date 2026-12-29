@@ -127,6 +127,8 @@ export interface GameState {
   pool: Pool | null;
   /** Finished turns, oldest first. A pass is not a turn. */
   turns: readonly TurnRecord[];
+  /** In the final round, who has yet to finish their last turn, in order. */
+  lastTurnsDue: readonly PlayerId[];
   tiebreak: TiebreakState | null;
   /** Empty until the game is over; several under a casual tie. */
   winnerIds: readonly PlayerId[];
