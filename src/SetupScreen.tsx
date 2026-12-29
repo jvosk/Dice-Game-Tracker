@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { SetupDraft } from './storage';
 
 interface Props {
@@ -20,8 +20,9 @@ export function SetupScreen(props: Props) {
   const [targetText, setTargetText] = useState(initial.target);
 
   // Saved on every change, because a phone may discard the page without warning.
+  // A plain effect would wait for the next frame, which may never come.
   const opened = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (opened.current) onChange({ names: rows.map((row) => row.name), target: targetText });
     opened.current = true;
   }, [rows, targetText]);

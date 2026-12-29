@@ -100,6 +100,19 @@ test('setup keeps what was typed when the page reloads', async ({ page }) => {
   await expect(current(page)).toHaveText('Ann');
 });
 
+test('setup is saved before the screen next redraws', async ({ page }) => {
+  await page.goto('/');
+  const saved = await player(page, 1).evaluate(async (input: HTMLInputElement) => {
+    // A page being discarded gets no more frames, so nothing may wait for one.
+    window.requestAnimationFrame = () => 0;
+    input.value = 'Ann';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve));
+    return localStorage.getItem('marbles.setup');
+  });
+  expect(saved).toContain('Ann');
+});
+
 test('scores a turn, banks it and moves on', async ({ page }) => {
   await start(page, ['Ann', 'Ben', 'Cat']);
   for (const label of ['Bank', '+die', 'Steal', 'Undo']) {
