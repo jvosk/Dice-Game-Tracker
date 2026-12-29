@@ -54,7 +54,7 @@ Presets for later (Exact / Welfare is built):
 - Four 2s: when the wipe is on, clear the score (regular play) or eliminate the player (tiebreak).
 - Steals: a banked steal removes the previous player’s turn points; a bust leaves them.
 - Final round: starts once a winning score is banked and survives the next player’s choice. Each other player then gets one turn, and the last bank can still be stolen.
-- Winner: with a final-round ending, the highest score after it; a tie for highest goes to the tiebreak setting (cut-throat plays off, casual shares the win). With the final round off, the first to bank the target or more wins at once. Under an exact target, the first to land exactly on the target wins at once, with no final round or tiebreak.
+- Winner: with a final-round ending, the highest score after it; a tie for highest goes to the tiebreak setting (cut-throat plays off, casual shares the win). With the final round off, the first to bank the target or more wins, once the next player has passed up or busted any steal. Under an exact target, the first to land exactly on the target wins at once, with no final round or tiebreak.
 - Welfare: a bank that goes over the target leaves the scorer’s total alone and gives the turn’s points to the lowest player.
 
 ### What the players police
@@ -318,7 +318,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |
 | Penalty below zero (later) | Not allowed (advanced toggle) |
 | Final round setting | Only for a threshold target. An exact target never has a final round |
-| Threshold with the final round off | The first to bank the target or more wins at once, even if that bank could have been stolen |
+| Threshold with the final round off | The first to bank the target or more wins. If the next player may steal that bank, they steal (+) or pass first: a pass or a busted steal ends the game, and a banked steal keeps it going, or puts the stealer in the same position if they reach the target. If it can’t be stolen, the game ends at once |
 | Exact target | The first to bank exactly the target wins at once, with no final round or tiebreak |
 | Bank over an exact target (Welfare) | The scorer’s total stays put. The lowest player gets the whole turn total |
 | Welfare, tie for lowest | Cut-throat: the scorer picks one player, who gets the full points. Casual: split evenly, each share rounded down to the nearest 50 |

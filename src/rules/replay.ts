@@ -40,6 +40,7 @@ interface Game {
   due: PlayerId[];
   turns: TurnRecord[];
   tiebreak: TiebreakState | null;
+  winningUnlessStolen: PlayerId | null;
   winnerIds: PlayerId[];
 }
 
@@ -109,6 +110,7 @@ export function replay(log: EventLog): GameState {
     due: [],
     turns: [],
     tiebreak: null,
+    winningUnlessStolen: null,
     winnerIds: [],
   };
   for (const event of events) {
@@ -136,6 +138,7 @@ function view(game: Game): GameState {
     turns,
     lastTurnsDue: starting ? lastTurns(game) : game.phase === 'finalRound' ? game.due : [],
     tiebreak,
+    winningUnlessStolen: game.winningUnlessStolen,
     winnerIds,
   };
 }
@@ -179,8 +182,8 @@ function lastTurns(game: Game): PlayerId[] {
 const hasFinalRound = ({ targetMode, finalRound }: Settings): boolean =>
   targetMode === 'threshold' && finalRound;
 
-/** True if banking up to this score ends the game there and then. */
-function winsAtOnce({ settings, phase }: Game, score: number): boolean {
+/** True if banking up to this score wins with no final round. */
+function winsOutright({ settings, phase }: Game, score: number): boolean {
   if (phase !== 'play' || hasFinalRound(settings)) return false;
   return settings.targetMode === 'exact' ? score === settings.target : score >= settings.target;
 }
@@ -271,6 +274,7 @@ function endGame(game: Game, winnerIds: PlayerId[]): void {
   game.phase = 'over';
   game.currentId = null;
   game.bank = null;
+  game.winningUnlessStolen = null;
   game.winnerIds = winnerIds;
 }
 
@@ -365,6 +369,13 @@ function endRegularTurn(game: Game, banked: boolean): void {
   const { turn, settings } = game;
   const order = seatsAfter(game, id);
 
+  if (game.winningUnlessStolen) {
+    if (!banked) return endGame(game, [game.winningUnlessStolen]);
+    // The steal takes the win away, so regular play goes on.
+    game.phase = 'play';
+    game.winningUnlessStolen = null;
+  }
+
   // Whatever is left of a winning bank is now safe, so this was a last turn.
   if (game.phase === 'play' && !(banked && stealing(game)) && bankStillWins(game)) {
     startFinalRound(game);
@@ -378,7 +389,6 @@ function endRegularTurn(game: Game, banked: boolean): void {
     takeStolenPoints(game);
     updatePlayer(game, id, (p) => ({ score: p.score + turn.total, onBoard: true }));
     const { score } = game.players.find((p) => p.id === id)!;
-    if (winsAtOnce(game, score)) return endGame(game, [id]);
     game.bank = {
       playerId: id,
       points: turn.total,
@@ -386,10 +396,22 @@ function endRegularTurn(game: Game, banked: boolean): void {
       opening,
       winning: hasFinalRound(settings) && score >= settings.target,
     };
+    if (winsOutright(game, score)) return winOutright(game, order);
   } else {
     game.bank = null;
   }
   nextTurn(game, order);
+}
+
+/** The latest bank wins with no final round. Under a threshold target it can still be stolen. */
+function winOutright(game: Game, order: PlayerId[]): void {
+  const { playerId } = game.bank!;
+  const { targetMode } = game.settings;
+  startTurn(game, order[0]!);
+  const canSteal = game.settings.leftoverDice === 'steal' && stealable(game);
+  if (targetMode === 'exact' || !canSteal) return endGame(game, [playerId]);
+  game.phase = 'lastSteal';
+  game.winningUnlessStolen = playerId;
 }
 
 /** Moves on in regular play or the final round. `order` starts with the next player. */
@@ -403,6 +425,7 @@ function nextTurn(game: Game, order: PlayerId[]): void {
 
 /** Finds the winner, or starts a tiebreak. `order` is seat order after the last turn or pass. */
 function finishGame(game: Game, order: PlayerId[]): void {
+  if (game.winningUnlessStolen) return endGame(game, [game.winningUnlessStolen]);
   startTurn(game, order[0]!);
   const best = Math.max(...game.players.map((p) => p.score));
   const tied = game.players.filter((p) => p.score === best).map((p) => p.id);
@@ -460,8 +483,13 @@ function removePlayer(game: Game, id: PlayerId): void {
     return;
   }
 
+  if (game.winningUnlessStolen === id) {
+    game.phase = 'play';
+    game.winningUnlessStolen = null;
+  }
+
   const wins = (p: PlayerState) => p.score >= game.finalTarget;
-  if (game.phase !== 'play' && wins(removed) && !game.players.some(wins)) {
+  if (game.phase !== 'play' && !game.winningUnlessStolen && wins(removed) && !game.players.some(wins)) {
     game.phase = 'play';
     game.due = [];
   }

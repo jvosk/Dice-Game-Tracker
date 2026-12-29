@@ -199,11 +199,51 @@ describe('leftover dice', () => {
 describe('a threshold target with the final round off', () => {
   const instant = { finalRound: false, target: 500, stealOpeningTurns: true } as const;
 
-  it('is won at once by meeting or passing the target, even with stealing on', () => {
-    expect(new Game(instant).press('5 bank').state.winnerIds).toEqual(['a']);
-    const passed = new Game(instant).press('4 bank bust bust 4 bank');
-    expect(passed.state.winnerIds).toEqual(['a']);
-    expect(passed.scores.a).toBe(800);
+  it('is won at once by meeting or passing the target when the bank can’t be stolen', () => {
+    for (const rules of [{ leftoverDice: 'none' }, { leftoverDice: 'ride' }] as const) {
+      const game = new Game({ ...instant, ...rules }).press('4 bank bust bust 4 bank');
+      expect(game.state.winnerIds).toEqual(['a']);
+      expect(game.scores.a).toBe(800);
+    }
+    const opening = new Game({ ...instant, stealOpeningTurns: false }).press('5 bank');
+    expect(opening.state.winnerIds).toEqual(['a']);
+  });
+
+  it('waits for the next player to steal or pass when it can be stolen', () => {
+    const game = new Game(instant).press('5 bank');
+    expect(game.state).toMatchObject({ phase: 'lastSteal', winningUnlessStolen: 'a', winnerIds: [] });
+    expect(game.accepts('0')).toBe(false);
+    expect(game.press('pass').state.winnerIds).toEqual(['a']);
+    expect(game.undo().press('steal bust').state.winnerIds).toEqual(['a']);
+  });
+
+  it('gives the win to the bank that reached the target, not the highest score', () => {
+    const game = new Game({ ...instant, target: 5_000 }, ['a', 'b']).press('6 bank 0 bank');
+    game.change({ target: 500 }).press('0 bust 4 bank pass');
+    expect(game.state.winnerIds).toEqual(['b']);
+    expect(game.scores).toEqual({ a: 600, b: 500 });
+  });
+
+  it('goes on after a banked steal, which can win in the same way', () => {
+    const won = new Game(instant).press('5 bank steal 0 bank');
+    expect(won.state).toMatchObject({ winningUnlessStolen: 'b', currentPlayerId: 'c' });
+    expect(won.press('pass').state.winnerIds).toEqual(['b']);
+
+    // B stops A, but only gets to 350.
+    const stopped = new Game(instant).press('3 bank bust bust 2 . bank');
+    expect(stopped.state.winningUnlessStolen).toBe('a');
+    stopped.press('steal 0 bank');
+    expect(stopped.state).toMatchObject({ phase: 'play', winningUnlessStolen: null });
+    expect(stopped.scores).toEqual({ a: 300, b: 350, c: 0 });
+    expect(stopped.press('0 bust').state.phase).toBe('play');
+  });
+
+  it('handles a player being removed during the choice', () => {
+    const owner = new Game(instant).press('5 bank').remove('a');
+    expect(owner.state).toMatchObject({ phase: 'play', winningUnlessStolen: null });
+    const chooser = new Game(instant).press('5 bank').remove('b');
+    expect(chooser.state).toMatchObject({ phase: 'lastSteal', currentPlayerId: 'c' });
+    expect(chooser.press('pass').state.winnerIds).toEqual(['a']);
   });
 
   it('is ignored under an exact target, which never has a final round', () => {

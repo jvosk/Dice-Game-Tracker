@@ -62,6 +62,8 @@ export function stillNeeds(state: GameState): string {
   const { settings, turn, phase, tiebreak } = state;
   const player = state.players.find((p) => p.id === state.currentPlayerId);
   if (!player || turn.fourTwos) return '';
+  // With no final round, a steal is after the points, not the lead.
+  const regular = phase === 'play' || state.winningUnlessStolen !== null;
 
   if (tiebreak) {
     const gap = tiebreak.highScore - turn.total;
@@ -70,14 +72,14 @@ export function stillNeeds(state: GameState): string {
   if (!player.onBoard) {
     const gap = settings.openingScore - turn.total;
     if (gap > 0) return `${points(gap)} to open`;
-    if (phase === 'play' && settings.target > player.score + turn.total) return 'Enough to open';
+    if (regular && settings.target > player.score + turn.total) return 'Enough to open';
   }
   if (isExact(state)) {
     const gap = settings.target - player.score - turn.total;
     if (gap < 0) return `${points(-gap)} over the target`;
     return gap > 0 ? `Exactly ${points(gap)} to win` : 'Exactly on target: Bank wins';
   }
-  if (phase === 'play') {
+  if (regular) {
     const gap = settings.target - player.score - turn.total;
     return gap > 0 ? `${points(gap)} to win` : 'Enough to win';
   }

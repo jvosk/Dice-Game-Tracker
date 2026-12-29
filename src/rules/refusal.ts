@@ -16,6 +16,7 @@ export function refusal(state: GameState, request: Request): string | null {
     case 'addPlayer':
       if (known(request.player.id)) return 'Already playing';
       if (state.players.length >= MAX_PLAYERS) return `A game has at most ${MAX_PLAYERS} players`;
+      if (state.winningUnlessStolen) return 'No one can join during the last chance to steal';
       return state.phase === 'play' ? null : 'No one can join once the final round has started';
     case 'removePlayer':
       if (!known(request.playerId)) return 'No such player';
