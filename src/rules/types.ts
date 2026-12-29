@@ -73,6 +73,8 @@ export interface PlayerState {
   onBoard: boolean;
   /** Turns taken after the opening turn, for the mercy rule. */
   turnsOnBoard: number;
+  /** The lowest line colour that was free when they joined, from 0. */
+  colour: number;
 }
 
 export interface Pool {

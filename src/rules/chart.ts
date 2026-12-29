@@ -12,6 +12,7 @@ export interface ChartPoint {
 export interface ChartLine {
   playerId: PlayerId;
   name: string;
+  colour: number;
   /** The round before the player's first turn, where their line starts at zero. */
   start: number;
   points: ChartPoint[];
@@ -19,9 +20,9 @@ export interface ChartLine {
 
 /** One line for each player still in the game, in seat order. */
 export function chartLines({ players, turns }: GameState): ChartLine[] {
-  return players.map(({ id, name }) => {
+  return players.map(({ id, name, colour }) => {
     const points = turns.filter((t) => t.playerId === id).map(chartPoint);
-    return { playerId: id, name, start: (points[0]?.round ?? 1) - 1, points };
+    return { playerId: id, name, colour, start: (points[0]?.round ?? 1) - 1, points };
   });
 }
 

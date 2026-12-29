@@ -577,11 +577,41 @@ select {
   background: var(--key);
 }
 
-.chart .players i {
-  flex: 0 0 18px;
+.players i {
+  flex: 0 0 16px;
   align-self: center;
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
+}
+
+.players .two {
+  display: grid;
+  flex: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  column-gap: 8px;
+}
+
+.two li {
+  min-width: 0;
+  gap: 6px;
+  padding: 3px 8px;
+}
+
+/* Takes the room the list leaves. It is a button, but looks like a drawing. */
+.live,
+.live:disabled {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  background: none;
+  font-weight: 400;
+}
+
+.live .plot {
+  display: block;
+  max-height: none;
 }
 
 /* The arrow sits low and thin in the font, so it needs more size than a word. */

@@ -204,6 +204,19 @@ describe('final round', () => {
     expect(game.press('bust bust').state).toMatchObject({ phase: 'over', winnerIds: ['a'] });
   });
 
+  it('refuses an eleventh player, until someone leaves', () => {
+    const game = new Game({}, [...'abcdefghij']);
+    const join = { type: 'addPlayer', player: { id: 'k', name: 'K' } } as const;
+    expect(game.allows(join)).toBe(false);
+    expect(game.remove('c').allows(join)).toBe(true);
+  });
+
+  it('gives a late joiner the first free colour, and recolours no one else', () => {
+    const game = new Game({}, ['a', 'b', 'c', 'd']).remove('b');
+    game.add({ type: 'addPlayer', player: { id: 'e', name: 'E' } });
+    expect(game.state.players.map((p) => p.colour)).toEqual([0, 2, 3, 1]);
+  });
+
   it('refuses new players once it has started', () => {
     const join = { type: 'addPlayer', player: { id: 'd', name: 'D' } } as const;
     expect(winningBank().allows(join)).toBe(true);

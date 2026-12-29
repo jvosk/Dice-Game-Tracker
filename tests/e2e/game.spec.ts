@@ -413,3 +413,75 @@ test('a long game with a tiebreak still fits the chart screen', async ({ page })
   await noSideways(page);
   await shot(page, 'chart-long');
 });
+
+const TEN = ['Annabelle-Josephine X', 'Ben', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo'];
+
+/** Plays whole rounds, straight into storage because tapping them takes too long. */
+async function playRounds(page: Page, players: number, rounds: number) {
+  await page.evaluate(
+    ([players, rounds]) => {
+      const at = localStorage.getItem('marbles.current')!;
+      const log = JSON.parse(localStorage.getItem(at)!);
+      const add = (body: object) => log.push({ id: log.length + 1, at: 1, ...body });
+      for (let turn = 0; turn < players! * rounds!; turn++) {
+        const face = ((turn * 5 + Math.floor(turn / players!)) % 4) + 3;
+        add({ type: 'meld', meld: { kind: 'triple', face } });
+        add({ type: (turn * 3) % 7 < 2 ? 'bust' : 'bank' });
+      }
+      localStorage.setItem(at, JSON.stringify(log));
+    },
+    [players, rounds],
+  );
+  await page.reload();
+}
+
+for (const count of [3, 5, 6, 10]) {
+  test(`the live chart fits under the standings with ${count} players`, async ({ page }) => {
+    await start(page, TEN.slice(0, count));
+    await playRounds(page, count, 9);
+    await press(page, '333', '5');
+    await expectFits(page);
+    const live = page.getByRole('button', { name: 'Open the score chart' });
+    await expect(live.locator('polyline')).toHaveCount(count);
+    expect((await live.boundingBox())!.height).toBeGreaterThan(110);
+    // Nobody is scrolled out of sight or hidden behind the chart.
+    const list = page.getByTestId('standings').getByRole('list');
+    expect(await list.evaluate((ul) => ul.scrollHeight - ul.clientHeight)).toBeLessThanOrEqual(0);
+    for (const item of await list.getByRole('listitem').all()) {
+      await expect(item).toBeInViewport({ ratio: 1 });
+    }
+    await shot(page, `live-${count}`);
+    await live.tap();
+    await expect(page.getByRole('heading', { name: 'Score chart' })).toBeVisible();
+  });
+}
+
+test('the live chart follows each turn, and shows only tied players in a tiebreak', async ({
+  page,
+}) => {
+  await start(page, ['Ann', 'Ben', 'Cat'], 1_000);
+  await expect(page.getByText('Lines appear as turns finish')).toBeVisible();
+  await expect(page.locator('.live .target')).toHaveCount(0);
+  await press(page, 'Straight', 'Bank');
+  await expect(page.locator('.live .target')).toHaveCount(1);
+  await expect(page.locator('.live circle')).toHaveCount(1);
+  await press(page, 'Undo');
+  await expect(page.locator('.live circle')).toHaveCount(0);
+  await press(page, 'Bank', 'Straight', 'Bank', 'Bust');
+  await expect(page.getByTestId('banner')).toBeVisible();
+  await expect(page.locator('.live polyline')).toHaveCount(2);
+  await expectFits(page);
+  await shot(page, 'live-tiebreak');
+});
+
+test('a game takes at most ten players', async ({ page }) => {
+  await page.goto('/');
+  for (let i = 2; i < 10; i++) await page.getByText('Add player').tap();
+  await expect(page.getByText('Add player')).toBeDisabled();
+  for (const [i, name] of TEN.entries()) await player(page, i + 1).fill(name);
+  await page.getByRole('button', { name: 'Start game' }).tap();
+  await open(page, 'Settings');
+  await expect(page.getByText('A game has at most 10 players.')).toBeVisible();
+  await page.getByLabel('Remove Cat').tap();
+  await expect(page.getByLabel('New player')).toBeVisible();
+});

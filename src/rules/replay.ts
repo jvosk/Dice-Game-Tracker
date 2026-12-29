@@ -50,13 +50,20 @@ const newTurn: TurnState = {
   fourTwos: false,
 };
 
-const newPlayer = ({ id, name }: NewPlayer): PlayerState => ({
+const newPlayer = ({ id, name }: NewPlayer, colour: number): PlayerState => ({
   id,
   name,
   score: 0,
   onBoard: false,
   turnsOnBoard: 0,
+  colour,
 });
+
+function freeColour(players: readonly PlayerState[]): number {
+  let colour = 0;
+  while (players.some((p) => p.colour === colour)) colour++;
+  return colour;
+}
 
 /** The events still in effect, oldest first: undone events and undos are skipped. */
 function applied(log: EventLog): GameEvent[] {
@@ -188,7 +195,7 @@ function apply(game: Game, event: Request): void {
     case 'settings':
       return changeSettings(game, event.changes);
     case 'addPlayer':
-      game.players = [...game.players, newPlayer(event.player)];
+      game.players = [...game.players, newPlayer(event.player, freeColour(game.players))];
       return;
     case 'renamePlayer':
       return updatePlayer(game, event.playerId, () => ({ name: event.name }));

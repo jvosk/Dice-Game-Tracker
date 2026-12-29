@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { MAX_PLAYERS } from './rules';
 import type { SetupDraft } from './storage';
 
 interface Props {
@@ -32,6 +33,8 @@ export function SetupScreen(props: Props) {
   const problem =
     players.length < 2
       ? 'Enter at least two names'
+      : players.length > MAX_PLAYERS
+        ? `A game has at most ${MAX_PLAYERS} players`
       : new Set(players.map((name) => name.toLowerCase())).size < players.length
         ? 'Two players have the same name'
         : targetValue === 0
@@ -93,7 +96,7 @@ export function SetupScreen(props: Props) {
             </li>
           ))}
         </ol>
-        <button type="button" class="wide" onClick={add}>
+        <button type="button" class="wide" disabled={rows.length >= MAX_PLAYERS} onClick={add}>
           Add player
         </button>
 
