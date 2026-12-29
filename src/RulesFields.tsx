@@ -77,6 +77,7 @@ export function RulesFields({ settings, onChange: change }: Props) {
         <h2>Leftover dice</h2>
         {choice('leftoverDice')}
         <p class="note">{leftoverNotes[settings.leftoverDice]}</p>
+        {settings.leftoverDice === 'ride' && toggle('rideOpeningTurns')}
         {settings.leftoverDice === 'steal' && toggle('stealOpeningTurns')}
         {settings.leftoverDice === 'steal' && number('mercyTurns')}
       </section>

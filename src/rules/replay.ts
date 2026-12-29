@@ -149,6 +149,7 @@ function stealable({ bank, currentId, phase, settings }: Game): Pool | null {
     case 'ride':
       // Riding can't undo a bank, so the last turn of the game isn't followed by another.
       if (phase === 'lastSteal') return null;
+      if (bank.opening && !settings.rideOpeningTurns && phase !== 'tiebreak') return null;
       break;
     case 'steal':
       if (bank.opening && !settings.stealOpeningTurns && phase !== 'tiebreak') return null;

@@ -598,6 +598,8 @@ test('riding leaves both players their points', async ({ page }) => {
   await start(page, ['Ann', 'Ben']);
   await open(page, 'Settings');
   await page.getByLabel('Leftover dice').selectOption('Ride');
+  await expect(page.getByLabel('Opening turns can be ridden')).not.toBeChecked();
+  await page.getByLabel('Opening turns can be ridden').tap();
   await open(page, 'Back');
   await press(page, '666', 'Bank');
   await expect(page.getByTestId('melds')).toContainText('Can ride 600 from Ann, 3 dice');

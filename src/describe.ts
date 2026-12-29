@@ -111,10 +111,13 @@ export function hint(state: GameState): string | null {
     const mercy = settings.leftoverDice === 'steal' && !tiebreak && !player.onBoard && holder;
     return mercy && holder.turnsOnBoard >= settings.mercyTurns ? 'Mercy steal available' : null;
   }
-  if (settings.leftoverDice !== 'steal') return null;
+  if (settings.leftoverDice === 'none') return null;
   const previous = state.turns.at(-1);
   const banked = previous?.outcome === 'banked' && previous.playerId !== player.id;
-  return banked && !tiebreak ? 'Opening turn: can’t be stolen' : null;
+  if (!banked || tiebreak) return null;
+  if (settings.leftoverDice === 'steal') return 'Opening turn: can’t be stolen';
+  // Every bank but an opening turn can be ridden, so that is why there is no pool.
+  return 'Opening turn: can’t be ridden';
 }
 
 export const settingLabels: Record<keyof Settings, string> = {
@@ -131,6 +134,7 @@ export const settingLabels: Record<keyof Settings, string> = {
   reopenAfterWipe: 'Open again after a wipe',
   mercyTurns: 'Turns before a mercy steal',
   stealOpeningTurns: 'Opening turns can be stolen',
+  rideOpeningTurns: 'Opening turns can be ridden',
   tiebreak: 'Ties',
   ending: 'Ending',
   leftoverDice: 'Leftover dice',

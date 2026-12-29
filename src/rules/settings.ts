@@ -1,7 +1,11 @@
 import type { Settings } from './types';
 
 /** Settings that games saved before they existed don't have, with what those games played by. */
-const addedLater = { ending: 'finalRound', leftoverDice: 'steal' } as const;
+const addedLater = {
+  ending: 'finalRound',
+  leftoverDice: 'steal',
+  rideOpeningTurns: false,
+} as const;
 
 /** Settings from a saved game, with any that it is too old to have filled in. */
 export const complete = (saved: Settings): Settings => ({ ...addedLater, ...saved });
