@@ -117,10 +117,10 @@ Under the cut-throat setting, only the players tied for highest after the final 
 
 | Left | Middle | Right |
 | --- | --- | --- |
-| 1 | 5 | +die |
+| 1 | 5 | Steal / → (next throw) |
 | 111 | 222 | 333 |
 | 444 | 555 | 666 |
-| Straight | 3 pairs | Steal / Next |
+| Straight | 3 pairs | +die |
 | Undo | Bust | Bank |
 
 The wireless numpad is optional and does the same actions; see the keying section. The chart and settings open from the standings area, away from the scoring buttons.

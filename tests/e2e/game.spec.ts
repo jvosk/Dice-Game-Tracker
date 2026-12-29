@@ -123,7 +123,7 @@ test('scores a turn, banks it and moves on', async ({ page }) => {
   await expect(page.getByTestId('dice')).toHaveText('2');
   await expect(page.getByTestId('melds')).toHaveText('6666');
   await expect(key(page, '111')).toBeDisabled();
-  await press(page, 'Next');
+  await press(page, '→');
   await expect(key(page, 'Bank')).toBeDisabled();
   await press(page, '5');
   await shot(page, 'turn');
@@ -157,7 +157,7 @@ test('four 2s leaves only Bust and Undo', async ({ page }) => {
 
 test('reloading mid-turn restores the same state, and Undo still works', async ({ page }) => {
   await start(page, ['Ann', 'Ben']);
-  await press(page, '1', 'Bank', '444', 'Next', '5');
+  await press(page, '1', 'Bank', '444', '→', '5');
   const before = await page.locator('main').innerText();
   await page.reload();
   expect(await page.locator('main').innerText()).toBe(before);

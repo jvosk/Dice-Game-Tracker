@@ -41,11 +41,14 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
     <section class="keypad" aria-label="Scoring">
       {meld({ kind: 'single', face: 1 }, '1', points(settings.single1))}
       {meld({ kind: 'single', face: 5 }, '5', points(settings.single5))}
-      {meld(
-        { kind: 'extra' },
-        '+die',
-        turn.matching ? `another ${turn.matching.face}` : 'after a triple',
-      )}
+      {turn.last === null
+        ? key(
+            { type: 'steal' },
+            'Steal',
+            pool ? `${points(pool.points)}, ${dice(pool.diceLeft)}` : '',
+            'steal',
+          )
+        : key({ type: 'next' }, '→', 'next throw', 'next')}
       {triple(1)}
       {triple(2)}
       {triple(3)}
@@ -54,14 +57,11 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
       {triple(6)}
       {meld({ kind: 'straight' }, 'Straight', points(settings.straight))}
       {meld({ kind: 'threePairs' }, '3 pairs', points(settings.threePairs))}
-      {turn.last === null
-        ? key(
-            { type: 'steal' },
-            'Steal',
-            pool ? `${points(pool.points)}, ${dice(pool.diceLeft)}` : '',
-            'steal',
-          )
-        : key({ type: 'next' }, 'Next', 'throw')}
+      {meld(
+        { kind: 'extra' },
+        '+die',
+        turn.matching ? `another ${turn.matching.face}` : 'after a triple',
+      )}
       <button type="button" disabled={undoTarget(log) === null} onClick={onUndo}>
         Undo
       </button>

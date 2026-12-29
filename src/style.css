@@ -583,3 +583,9 @@ select {
   height: 3px;
   border-radius: 2px;
 }
+
+/* The arrow sits low and thin in the font, so it needs more size than a word. */
+.keypad .next {
+  font-size: 28px;
+  line-height: 0.9;
+}
