@@ -449,8 +449,6 @@ select {
 }
 
 .settings footer {
-  /* Covers the sliver left when the screen height is a fraction of a pixel. */
-  box-shadow: 0 2px var(--panel);
   position: sticky;
   bottom: 0;
   display: flex;
