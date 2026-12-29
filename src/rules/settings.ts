@@ -2,7 +2,8 @@ import type { Settings, Special } from './types';
 
 /** Settings that games saved before they existed don't have, with what those games played by. */
 const addedLater = {
-  ending: 'finalRound',
+  targetMode: 'threshold',
+  finalRound: true,
   leftoverDice: 'steal',
   twoTriples: 2_500,
   fourAndPair: 1_500,
@@ -45,7 +46,7 @@ export const specialsOn = (settings: Settings): Special[] =>
 export const exactWelfare = {
   target: 10_000,
   openingScore: 500,
-  ending: 'exact',
+  targetMode: 'exact',
   leftoverDice: 'none',
 } as const satisfies Partial<Settings>;
 

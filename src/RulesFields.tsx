@@ -84,15 +84,16 @@ export function RulesFields({ settings, onChange: change }: Props) {
         <h2>Winning and opening</h2>
         {number('target', 1)}
         {number('openingScore')}
-        {choice('ending')}
-        {settings.ending === 'exact' && (
-          <p class="note">
-            The first to bank exactly the target wins at once. Points from a bank that goes over go
-            to the lowest player, unless that takes them over too.
-          </p>
+        {choice('targetMode')}
+        {settings.targetMode === 'threshold' && toggle('finalRound')}
+        <p class="note">{targetNote(settings)}</p>
+        {/* Without a final round, the first to reach a threshold can't be tied. */}
+        {(settings.targetMode === 'exact' || settings.finalRound) && (
+          <>
+            {choice('tiebreak')}
+            <p class="note">{tieNotes[settings.targetMode][settings.tiebreak]}</p>
+          </>
         )}
-        {choice('tiebreak')}
-        <p class="note">{tieNotes[settings.ending][settings.tiebreak]}</p>
       </section>
       <section>
         <h2>Leftover dice</h2>
@@ -156,8 +157,17 @@ export function RulesFields({ settings, onChange: change }: Props) {
   );
 }
 
+function targetNote({ targetMode, finalRound }: Settings): string {
+  if (targetMode === 'exact') {
+    return 'The first to bank exactly the target wins at once. Points from a bank that goes over go to the lowest player, unless that takes them over too.';
+  }
+  return finalRound
+    ? 'Once someone reaches the target, everyone else gets one last turn. The highest score wins.'
+    : 'The first to bank the target or more wins at once.';
+}
+
 const tieNotes = {
-  finalRound: {
+  threshold: {
     cutThroat: 'A tie for highest is played off.',
     casual: 'A tie for highest shares the win.',
   },

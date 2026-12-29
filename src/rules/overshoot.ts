@@ -15,9 +15,9 @@ export interface Overshoot {
   wins: boolean;
 }
 
-/** A final round that is already on carries on, so an exact ending waits for regular play. */
+/** A final round that is already on carries on, so an exact target waits for regular play. */
 export const isExact = ({ settings, phase }: Pick<GameState, 'settings' | 'phase'>): boolean =>
-  settings.ending === 'exact' && phase === 'play';
+  settings.targetMode === 'exact' && phase === 'play';
 
 /** Shares of a split are rounded down to this. */
 const SHARE_STEP = 50;
