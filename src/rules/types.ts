@@ -1,0 +1,133 @@
+export type PlayerId = string;
+export type Face = 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface Settings {
+  target: number;
+  /** A hint for the players; the app never enforces it. */
+  openingScore: number;
+  single1: number;
+  single5: number;
+  triples: Record<Face, number>;
+  ofAKind: 'doubling' | 'fixed' | 'linear';
+  /** Values for four, five and six of a kind when `ofAKind` is 'fixed'. */
+  fixedOfAKind: readonly [four: number, five: number, six: number];
+  straight: number;
+  threePairs: number;
+  fourTwosWipe: boolean;
+  reopenAfterWipe: boolean;
+  mercyTurns: number;
+  /** Off by default: Steal is refused after a player's opening turn. */
+  stealOpeningTurns: boolean;
+  tiebreak: 'cutThroat' | 'casual';
+}
+
+export type Meld =
+  | { kind: 'triple'; face: Face }
+  | { kind: 'single'; face: 1 | 5 }
+  | { kind: 'extra' }
+  | { kind: 'straight' }
+  | { kind: 'threePairs' };
+
+/** What a player can press during play. The app refuses the impossible ones. */
+export type Action =
+  | { type: 'meld'; meld: Meld }
+  | { type: 'steal' }
+  | { type: 'next' }
+  | { type: 'bank' }
+  | { type: 'bust' }
+  | { type: 'pass' };
+
+/** Everything that can be refused: presses, plus edits to the game. */
+export type Request = Exclude<EventBody, { type: 'start' } | { type: 'undo' }>;
+
+export interface NewPlayer {
+  id: PlayerId;
+  name: string;
+}
+
+export type EventBody =
+  | { type: 'start'; players: readonly NewPlayer[]; settings: Settings }
+  | Action
+  | { type: 'undo'; undoes: number }
+  | { type: 'settings'; changes: Partial<Settings> }
+  | { type: 'addPlayer'; player: NewPlayer }
+  | { type: 'renamePlayer'; playerId: PlayerId; name: string }
+  | { type: 'removePlayer'; playerId: PlayerId };
+
+/** `id` is unique within the log. `at` is milliseconds since the epoch. */
+export type GameEvent = { id: number; at: number } & EventBody;
+export type EventLog = readonly GameEvent[];
+
+export type Phase =
+  | 'play'
+  | 'finalRound'
+  /** The last final-round turn was banked: the next player steals or passes. */
+  | 'lastSteal'
+  | 'tiebreak'
+  | 'over';
+
+export interface PlayerState {
+  id: PlayerId;
+  name: string;
+  score: number;
+  onBoard: boolean;
+  /** Turns taken after the opening turn, for the mercy rule. */
+  turnsOnBoard: number;
+}
+
+export interface Pool {
+  /** Who banked it. They may since have been removed. */
+  playerId: PlayerId;
+  points: number;
+  diceLeft: number;
+  /** True if it was that player's opening turn. */
+  opening: boolean;
+}
+
+export interface TurnState {
+  melds: readonly Meld[];
+  /** The pool taken by pressing Steal, already included in `total`. */
+  stolen: Pool | null;
+  total: number;
+  diceLeft: number;
+  /** The latest press this turn; null before the first. */
+  last: 'steal' | 'next' | 'meld' | null;
+  /** The dice an extra die would match, or null if `*` can't follow. */
+  matching: { face: Face; count: number } | null;
+  /** Four 2s with the wipe on: only Bust or Undo is accepted. */
+  fourTwos: boolean;
+}
+
+export interface TurnRecord {
+  playerId: PlayerId;
+  outcome: 'banked' | 'busted' | 'wiped';
+  /** Whole turn total, including any stolen pool. */
+  total: number;
+}
+
+export interface TiebreakState {
+  /** Tied players in seat order. */
+  players: readonly { id: PlayerId; in: boolean }[];
+  highScore: number;
+  highScorePlayerId: PlayerId | null;
+}
+
+export interface GameState {
+  /** The settings in force for the current turn. */
+  settings: Settings;
+  /** Settings changed mid-turn, which apply from the next turn. */
+  nextSettings: Settings | null;
+  phase: Phase;
+  /** Seat order. */
+  players: readonly PlayerState[];
+  /** Null once the game is over. */
+  currentPlayerId: PlayerId | null;
+  turn: TurnState;
+  /** What the current player could take by pressing Steal now. */
+  pool: Pool | null;
+  /** Finished turns, oldest first. A pass is not a turn. */
+  turns: readonly TurnRecord[];
+  tiebreak: TiebreakState | null;
+  /** Empty until the game is over; several under a casual tie. */
+  winnerIds: readonly PlayerId[];
+}

@@ -8,7 +8,7 @@ Build a tap-as-you-keep tracker for Mississippi Marbles as a single-page web app
 
 - **Default rules:** 700 to open, 11,000 or more to win, stealing on.
 - **Input:** one key per meld, on screen or on a wireless numpad.
-- **Only physically impossible input is refused; game rules are not enforced, apart from the tiebreak Bank button**. Undo fixes mistakes.
+- **Only physically impossible input is refused; game rules are not enforced, apart from the tiebreak Bank button and stealing an opening turn**. Undo fixes mistakes.
 - **Core design choice:** store an event log and derive scores from it, so undo and stealing stay consistent.
 
 ## Recommended ruleset groups
@@ -28,6 +28,7 @@ Mississippi Marbles is the only preset in the MVP. The MVP scope lists what can 
 | Four 2s | Score wiped to zero in regular play; elimination in a tiebreak (can be switched off) |
 | Open again after a wipe | Required (editable) |
 | Leftover dice | Steal |
+| Steal an opening turn | No (editable) |
 | Mercy rule | After 3 turns (editable) |
 | Tiebreak | Cut-throat (default) or casual shared win |
 | Three-bust penalty | Off |
@@ -53,7 +54,6 @@ Presets for later:
 ### What the players police
 
 - The 700 opening. Any bank is treated as valid.
-- No stealing an opening turn.
 - Who may steal, including the optional mercy rule.
 
 ## Tracker design
@@ -78,10 +78,10 @@ The app refuses input that can’t physically happen. Touch buttons are greyed o
 - A meld needing more dice than are left.
 - `*` anywhere but directly after a triple or another `*`, or when that triple used the last die.
 - `+` as the first press with nothing to steal, or twice in a row.
-- Bank before the player has keyed a scoring meld.
+- Bank before the player has keyed a scoring meld, or straight after Next.
 - After four 2s with the wipe on, anything except Bust or Undo.
 
-Game rules are still left to the players, with one exception: in a tiebreak, Bank stays greyed out until the turn total beats the high score. Each Undo reverses the latest applied event, including a player removal, across turns if pressed repeatedly. Refused input is not logged.
+Game rules are still left to the players, with two exceptions: in a tiebreak, Bank stays greyed out until the turn total beats the high score, and in regular play an opening turn can’t be stolen unless the setting allows it. Each Undo reverses the latest applied event, including a player removal, across turns if pressed repeatedly. Refused input is not logged.
 
 ### Stealing and edits during a game
 
@@ -111,7 +111,7 @@ Hints are information only; only the impossible-input checks block a key.
 | Actions | Meld buttons, Steal when a pool exists, Bank, Bust, Undo |
 | Result | Winner, or all tied names under the casual setting |
 
-Under the cut-throat setting, only the players tied for highest after the final round play off. The high score starts at zero. Play starts with the first tied player in seat order after whoever took the last turn or pass. If the game ended with a pass, that player may steal the passed-on bank, unless it was their own or an opening turn; otherwise they start fresh. A steal adds to the tiebreak score only; no game score changes. Bank stays greyed out until the turn total beats the high score, and Bust concedes.
+Under the cut-throat setting, only the players tied for highest after the final round play off. The high score starts at zero. Play starts with the first tied player in seat order after whoever took the last turn or pass. If the game’s last turn was banked, that player may steal it, unless it was their own; otherwise they start fresh. A steal adds to the tiebreak score only; no game score changes. Bank stays greyed out until the turn total beats the high score, and Bust concedes.
 
 ### Phone buttons
 
@@ -246,16 +246,17 @@ greying out Bank in a tiebreak until the high score is beaten.
 
 | Topic | Default |
 | --- | --- |
-| Opening turn | Stealing it depends on the ruleset. For now the app does not block it in regular play, including Steal or Pass when the game’s last bank was an opening turn |
+| Opening turn | Can’t be stolen in regular play by default, and the app refuses Steal. A setting allows it; the player it is stolen from must then open again. If the game’s last bank was an opening turn that can’t be stolen, the game ends at once |
 | Steal result | Banked: previous player gets nothing. Bust: previous player keeps the turn |
 | Steal chains | Continue until a fresh start or bust |
 | All dice used before a bank | Stealer gets all six |
-| Impossible input | Refused; game rules are not enforced, except tiebreak Bank |
+| Impossible input | Refused; game rules are not enforced, except tiebreak Bank and stealing an opening turn |
+| Bank after Next | Refused until the new throw scores; otherwise it is a bust |
 | Final round | Starts when a winning score is banked and kept |
 | Winner | Highest score after the final round; a tie for highest goes to the tiebreak setting |
 | Last final-round turn | Can be stolen: next in seat order steals (+) or passes (Pass, on the Bust key; not counted as a bust); ends at the first pass or bust |
 | Tiebreak | Cut-throat (default): beat the high score or be out, stealing allowed. Casual: shared win |
-| First tiebreak turn | High score is zero; start fresh, or steal a bank passed on at game end if not their own |
+| First tiebreak turn | High score is zero; start fresh, or steal the bank left at game end, opening turn or not, if not their own. Nothing to steal if the last player busted |
 | Tiebreak order | Seat order, starting after whoever took the last turn or pass |
 | Tiebreak high score | Must be strictly beaten |
 | Tiebreak stealing | Only from the turn just before; after a bust, start fresh |
@@ -265,7 +266,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Two triples | No key; enter as two triples |
 | Steal before opening | Never, except by the mercy rule |
 | Mercy rule | Unopened or wiped player may steal once the previous player has been on the board 3 turns (editable) |
-| Turns counted for mercy | Previous player’s turns after their opening turn |
+| Turns counted for mercy | Previous player’s turns after their opening turn, busts included |
 | Mercy stealer’s opening | Carried points count toward 700; if banked, can’t be stolen |
 | Opening again after a wipe | Required (editable); counts as an opening turn and resets only that player’s count |
 | Wipe with reopening off | Stays on board; count continues |
@@ -273,12 +274,16 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Busted steal on the chart | Stub shows the whole turn total |
 | Tiebreak turns on the chart | Tied players’ lines extend: game-end score plus that turn’s total |
 | Undo in the event log | Recorded as its own event that refers to the event it undoes; replay skips the undone event |
-| Setting changes during a game | Never rescore earlier turns; players who want that start a new game |
+| Setting changes during a game | Never rescore earlier turns; a change made mid-turn applies from the next turn; players who want a rescore start a new game |
+| Target lowered during a game | The final round starts only when someone next banks a winning score and keeps it |
+| Target raised during the final round | The final round carries on |
 | Manual score edit | Not in the MVP; when added, puts the player on the board |
 | Removing a player | Live pool stays; reordering not supported |
-| Removing the current player mid-turn | Their keyed melds are discarded; the pool stays |
+| Removing the current player mid-turn | Their keyed melds are discarded; the pool stays, even if they had started fresh |
+| Removing down to one player | That player wins; Undo reverts it |
+| Removing a player with a winning score in the final round | If nobody left has a winning score, regular play resumes |
 | Four, five, six of a kind | Doubling; fixed or linear as options |
-| Late joiner | Starts at zero, must open, joins at the end of the order |
+| Late joiner | Starts at zero, must open, joins at the end of the order; not allowed once the final round starts |
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |
 | Penalty below zero (later) | Not allowed (advanced toggle) |
 | Overshoot with tied lowest (Exact preset, later) | Each receives the total; or scorer picks, or split |

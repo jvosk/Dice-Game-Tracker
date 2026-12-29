@@ -1,0 +1,350 @@
+import { addMeld, DICE } from './melds';
+import { refusal } from './refusal';
+import type {
+  EventLog,
+  GameEvent,
+  GameState,
+  NewPlayer,
+  Phase,
+  PlayerId,
+  PlayerState,
+  Pool,
+  Request,
+  Settings,
+  TiebreakState,
+  TurnRecord,
+  TurnState,
+} from './types';
+
+/**
+ * The working state. It differs from GameState in one way: `bank` stays put
+ * until the turn after it ends. So a player removed mid-turn leaves it exactly
+ * as they found it, and `view` works out what it means at any moment.
+ */
+interface Game {
+  settings: Settings;
+  /** The latest settings; they come into force when a turn starts. */
+  latest: Settings;
+  phase: Phase;
+  players: PlayerState[];
+  currentId: PlayerId | null;
+  turn: TurnState;
+  /** The turn just before this one, if it was banked. */
+  bank: (Pool & { winning: boolean }) | null;
+  /** The target when the final round started, whatever it is changed to later. */
+  finalTarget: number;
+  /** Players still to finish their final-round turn, including the current one. */
+  due: PlayerId[];
+  turns: TurnRecord[];
+  tiebreak: TiebreakState | null;
+  winnerIds: PlayerId[];
+}
+
+const newTurn: TurnState = {
+  melds: [],
+  stolen: null,
+  total: 0,
+  diceLeft: DICE,
+  last: null,
+  matching: null,
+  fourTwos: false,
+};
+
+const newPlayer = ({ id, name }: NewPlayer): PlayerState => ({
+  id,
+  name,
+  score: 0,
+  onBoard: false,
+  turnsOnBoard: 0,
+});
+
+/** The events still in effect, oldest first: undone events and undos are skipped. */
+function applied(log: EventLog): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (const event of log) {
+    if (event.type !== 'undo') {
+      events.push(event);
+      continue;
+    }
+    if (events.length < 2 || events.at(-1)!.id !== event.undoes) {
+      throw new Error(`Cannot replay event ${event.id}: it does not undo the latest event`);
+    }
+    events.pop();
+  }
+  return events;
+}
+
+/** The id that the next undo event must refer to, or null with nothing to undo. */
+export function undoTarget(log: EventLog): number | null {
+  const events = applied(log);
+  return events.length > 1 ? events.at(-1)!.id : null;
+}
+
+/** Replays the whole event log into the current game state. */
+export function replay(log: EventLog): GameState {
+  const [start, ...events] = applied(log);
+  if (start?.type !== 'start') throw new Error('The log must begin with a start event');
+  if (start.players.length < 2) throw new Error('A game needs at least two players');
+
+  const game: Game = {
+    settings: start.settings,
+    latest: start.settings,
+    phase: 'play',
+    players: start.players.map(newPlayer),
+    currentId: start.players[0]!.id,
+    turn: newTurn,
+    bank: null,
+    finalTarget: 0,
+    due: [],
+    turns: [],
+    tiebreak: null,
+    winnerIds: [],
+  };
+  for (const event of events) {
+    if (event.type === 'start' || event.type === 'undo') {
+      throw new Error(`Cannot replay event ${event.id}: unexpected ${event.type}`);
+    }
+    const reason = refusal(view(game), event);
+    if (reason) throw new Error(`Cannot replay event ${event.id} (${event.type}): ${reason}`);
+    apply(game, event);
+  }
+  return view(game);
+}
+
+function view(game: Game): GameState {
+  const { settings, latest, players, currentId, turn, turns, tiebreak, winnerIds } = game;
+  return {
+    settings,
+    nextSettings: latest === settings ? null : latest,
+    phase: finalRoundStarting(game) ? 'finalRound' : game.phase,
+    players,
+    currentPlayerId: currentId,
+    turn,
+    pool: turn.last === null ? stealable(game) : null,
+    turns,
+    tiebreak,
+    winnerIds,
+  };
+}
+
+/** The bank the current player may take, if any. */
+function stealable({ bank, currentId, phase, settings }: Game): Pool | null {
+  if (!bank || currentId === null || bank.playerId === currentId) return null;
+  if (bank.opening && !settings.stealOpeningTurns && phase !== 'tiebreak') return null;
+  const { winning, ...pool } = bank;
+  return pool;
+}
+
+/** True once a winning bank can no longer be stolen, during the turn after it. */
+function finalRoundStarting(game: Game): boolean {
+  const { phase, bank, turn } = game;
+  if (phase !== 'play' || !bank?.winning || turn.stolen) return false;
+  return bankStillWins(game) && (turn.last !== null || !stealable(game));
+}
+
+function bankStillWins({ bank, players, settings }: Game): boolean {
+  const owner = players.find((p) => p.id === bank?.playerId);
+  return !!bank?.winning && !!owner && owner.score >= settings.target;
+}
+
+function apply(game: Game, event: Request): void {
+  switch (event.type) {
+    case 'meld':
+      game.turn = addMeld(game.turn, event.meld, game.settings);
+      if (game.turn.fourTwos) applyFourTwos(game);
+      return;
+    case 'steal': {
+      const pool = stealable(game)!;
+      game.turn = {
+        ...newTurn,
+        stolen: pool,
+        total: pool.points,
+        diceLeft: pool.diceLeft,
+        last: 'steal',
+      };
+      return;
+    }
+    case 'next':
+      game.turn = { ...game.turn, last: 'next', matching: null };
+      return;
+    case 'bank':
+    case 'bust':
+      return endTurn(game, event.type === 'bank');
+    case 'pass':
+      return finishGame(game, seatsAfter(game, game.currentId!));
+    case 'settings':
+      game.latest = { ...game.latest, ...event.changes };
+      if (game.turn.last === null) game.settings = game.latest;
+      return;
+    case 'addPlayer':
+      game.players = [...game.players, newPlayer(event.player)];
+      return;
+    case 'renamePlayer':
+      return updatePlayer(game, event.playerId, () => ({ name: event.name }));
+    case 'removePlayer':
+      return removePlayer(game, event.playerId);
+  }
+}
+
+function updatePlayer(
+  game: Game,
+  id: PlayerId,
+  change: (player: PlayerState) => Partial<PlayerState>,
+): void {
+  game.players = game.players.map((p) => (p.id === id ? { ...p, ...change(p) } : p));
+}
+
+/** Every player in seat order from the one after `id`, ending with `id`. */
+function seatsAfter({ players }: Game, id: PlayerId): PlayerId[] {
+  const ids = players.map((p) => p.id);
+  const seat = ids.indexOf(id) + 1;
+  return [...ids.slice(seat), ...ids.slice(0, seat)];
+}
+
+function startTurn(game: Game, id: PlayerId): void {
+  game.currentId = id;
+  game.turn = newTurn;
+  game.settings = game.latest;
+}
+
+function endGame(game: Game, winnerIds: PlayerId[]): void {
+  startTurn(game, winnerIds[0]!);
+  game.phase = 'over';
+  game.currentId = null;
+  game.bank = null;
+  game.winnerIds = winnerIds;
+}
+
+function applyFourTwos(game: Game): void {
+  const id = game.currentId!;
+  if (game.tiebreak) return eliminate(game, id);
+  updatePlayer(game, id, () =>
+    game.settings.reopenAfterWipe ? { score: 0, onBoard: false, turnsOnBoard: 0 } : { score: 0 },
+  );
+}
+
+function endTurn(game: Game, banked: boolean): void {
+  const id = game.currentId!;
+  const { total, fourTwos } = game.turn;
+  game.turns = [
+    ...game.turns,
+    { playerId: id, outcome: banked ? 'banked' : fourTwos ? 'wiped' : 'busted', total },
+  ];
+  if (game.tiebreak) endTiebreakTurn(game, banked);
+  else endRegularTurn(game, banked);
+}
+
+function endRegularTurn(game: Game, banked: boolean): void {
+  const id = game.currentId!;
+  const { turn, settings } = game;
+  const order = seatsAfter(game, id);
+
+  // Whatever is left of a winning bank is now safe, so this was a last turn.
+  if (game.phase === 'play' && !(banked && turn.stolen) && bankStillWins(game)) {
+    game.phase = 'finalRound';
+    game.finalTarget = settings.target;
+    game.due = seatsAfter(game, game.bank!.playerId).slice(0, -1);
+  }
+  game.due = game.due.filter((other) => other !== id);
+
+  const opening = !game.players.find((p) => p.id === id)!.onBoard;
+  if (!opening) updatePlayer(game, id, (p) => ({ turnsOnBoard: p.turnsOnBoard + 1 }));
+
+  if (banked) {
+    if (turn.stolen) {
+      const { playerId, points, opening: stolenOpening } = turn.stolen;
+      updatePlayer(game, playerId, (p) => ({
+        score: p.score - points,
+        ...(stolenOpening && { onBoard: false, turnsOnBoard: 0 }),
+      }));
+    }
+    updatePlayer(game, id, (p) => ({ score: p.score + turn.total, onBoard: true }));
+    const { score } = game.players.find((p) => p.id === id)!;
+    game.bank = {
+      playerId: id,
+      points: turn.total,
+      diceLeft: turn.diceLeft,
+      opening,
+      winning: score >= settings.target,
+    };
+  } else {
+    game.bank = null;
+  }
+  nextTurn(game, order);
+}
+
+/** Moves on in regular play or the final round. `order` starts with the next player. */
+function nextTurn(game: Game, order: PlayerId[]): void {
+  startTurn(game, order[0]!);
+  if (game.phase === 'play' || game.due.length > 0) return;
+  // Every last turn is taken. A bank that can be stolen still offers Steal or Pass.
+  if (stealable(game)) game.phase = 'lastSteal';
+  else finishGame(game, order);
+}
+
+/** Finds the winner, or starts a tiebreak. `order` is seat order after the last turn or pass. */
+function finishGame(game: Game, order: PlayerId[]): void {
+  startTurn(game, order[0]!);
+  const best = Math.max(...game.players.map((p) => p.score));
+  const tied = game.players.filter((p) => p.score === best).map((p) => p.id);
+  if (tied.length === 1 || game.settings.tiebreak === 'casual') return endGame(game, tied);
+
+  game.phase = 'tiebreak';
+  game.tiebreak = {
+    players: tied.map((id) => ({ id, in: true })),
+    highScore: 0,
+    highScorePlayerId: null,
+  };
+  game.currentId = order.find((id) => tied.includes(id))!;
+}
+
+function stillIn({ tiebreak }: Game): PlayerId[] {
+  return tiebreak!.players.filter((p) => p.in).map((p) => p.id);
+}
+
+function eliminate(game: Game, id: PlayerId): void {
+  const { players, ...rest } = game.tiebreak!;
+  game.tiebreak = { ...rest, players: players.map((p) => (p.id === id ? { id, in: false } : p)) };
+}
+
+function endTiebreakTurn(game: Game, banked: boolean): void {
+  const id = game.currentId!;
+  const { total, diceLeft } = game.turn;
+  if (banked) {
+    game.tiebreak = { ...game.tiebreak!, highScore: total, highScorePlayerId: id };
+    game.bank = { playerId: id, points: total, diceLeft, opening: false, winning: false };
+  } else {
+    eliminate(game, id);
+    game.bank = null;
+  }
+  nextTiebreakTurn(game, seatsAfter(game, id));
+}
+
+function nextTiebreakTurn(game: Game, order: PlayerId[]): void {
+  const left = stillIn(game);
+  if (left.length === 1) return endGame(game, left);
+  startTurn(game, order.find((id) => left.includes(id))!);
+}
+
+function removePlayer(game: Game, id: PlayerId): void {
+  const order = seatsAfter(game, id).slice(0, -1);
+  const removed = game.players.find((p) => p.id === id)!;
+  const wasCurrent = game.currentId === id;
+  game.players = game.players.filter((p) => p.id !== id);
+  game.due = game.due.filter((other) => other !== id);
+  if (order.length === 1) return endGame(game, order);
+
+  if (game.tiebreak) {
+    const players = game.tiebreak.players.filter((p) => p.id !== id);
+    game.tiebreak = { ...game.tiebreak, players };
+    if (wasCurrent || stillIn(game).length === 1) nextTiebreakTurn(game, order);
+    return;
+  }
+
+  const wins = (p: PlayerState) => p.score >= game.finalTarget;
+  if (game.phase !== 'play' && wins(removed) && !game.players.some(wins)) {
+    game.phase = 'play';
+    game.due = [];
+  }
+  if (wasCurrent) nextTurn(game, order);
+}
