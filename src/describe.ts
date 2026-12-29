@@ -1,9 +1,12 @@
 import {
+  isExact,
+  overshoot,
   replay,
   type EventLog,
   type GameEvent,
   type GameState,
   type Meld,
+  type Overshoot,
   type PlayerId,
   type Settings,
 } from './rules';
@@ -47,6 +50,8 @@ export function stillNeeds(state: GameState): string {
   const { settings, turn, phase, tiebreak } = state;
   const player = state.players.find((p) => p.id === state.currentPlayerId);
   if (!player || turn.fourTwos) return '';
+  // With no final round, a steal is after the points, not the lead.
+  const regular = phase === 'play' || state.winningUnlessStolen !== null;
 
   if (tiebreak) {
     const gap = tiebreak.highScore - turn.total;
@@ -55,20 +60,40 @@ export function stillNeeds(state: GameState): string {
   if (!player.onBoard) {
     const gap = settings.openingScore - turn.total;
     if (gap > 0) return `${points(gap)} to open`;
-    if (phase === 'play') return 'Enough to open';
+    if (regular && settings.target > player.score + turn.total) return 'Enough to open';
   }
-  if (phase === 'play') {
+  if (isExact(state)) {
+    const gap = settings.target - player.score - turn.total;
+    if (gap < 0) return `${points(-gap)} over the target`;
+    return gap > 0 ? `Exactly ${points(gap)} to win` : 'Exactly on target: Bank wins';
+  }
+  if (regular) {
     const gap = settings.target - player.score - turn.total;
     return gap > 0 ? `${points(gap)} to win` : 'Enough to win';
   }
   // Banking a steal takes the pool away from the player who holds it.
+  const victim = settings.leftoverDice === 'steal' ? turn.stolen : null;
   const best = Math.max(
     ...state.players
       .filter((p) => p.id !== player.id)
-      .map((p) => p.score - (turn.stolen?.playerId === p.id ? turn.stolen.points : 0)),
+      .map((p) => p.score - (victim?.playerId === p.id ? victim.points : 0)),
   );
   const gap = best - player.score - turn.total;
   return gap < 0 ? 'Enough to lead' : `Needs more than ${points(gap)} to lead`;
+}
+
+/** Who gets the points of a bank that goes over, as in "Ben gets 700". */
+function giftText(state: GameState, { to, each, choose, wins }: Overshoot, picked?: PlayerId) {
+  const names = (picked ? [picked] : to).map((id) => nameOf(state, id));
+  if (!names.length) {
+    const steals = state.turn.stolen && state.settings.leftoverDice === 'steal';
+    return steals ? 'the steal fails' : 'nobody gets the points';
+  }
+  if (choose && !picked) return `pick who gets ${points(each)}`;
+  const win = (text: string) => (wins ? ` and ${text}` : '');
+  if (names.length === 1) return `${names[0]} gets ${points(each)}${win('wins')}`;
+  if (names.length === 2) return `${names.join(' and ')} get ${points(each)} each${win('win')}`;
+  return `the ${names.length} lowest get ${points(each)} each${win('win')}`;
 }
 
 /** Information only; the refusal checks decide what can be pressed. */
@@ -77,18 +102,24 @@ export function hint(state: GameState): string | null {
   if (turn.fourTwos) {
     return `Four 2s: ${tiebreak ? 'out of the tiebreak' : 'score wiped'}. Press Bust, or Undo.`;
   }
+  const gift = overshoot(state);
+  if (gift) return `Over by ${points(gift.over)}: ${giftText(state, gift)}`;
   if (turn.last === 'meld' && turn.diceLeft === 6) return 'Hot dice: throw all six again';
   if (turn.last !== null || state.currentPlayerId === null) return null;
 
   const player = players.find((p) => p.id === state.currentPlayerId)!;
   if (pool) {
     const holder = players.find((p) => p.id === pool.playerId);
-    const mercy = !tiebreak && !player.onBoard && holder;
+    const mercy = settings.leftoverDice === 'steal' && !tiebreak && !player.onBoard && holder;
     return mercy && holder.turnsOnBoard >= settings.mercyTurns ? 'Mercy steal available' : null;
   }
+  if (settings.leftoverDice === 'none') return null;
   const previous = state.turns.at(-1);
   const banked = previous?.outcome === 'banked' && previous.playerId !== player.id;
-  return banked && !tiebreak ? 'Opening turn: can’t be stolen' : null;
+  if (!banked || tiebreak) return null;
+  if (settings.leftoverDice === 'steal') return 'Opening turn: can’t be stolen';
+  // Every bank but an opening turn can be ridden, so that is why there is no pool.
+  return 'Opening turn: can’t be ridden';
 }
 
 export const settingLabels: Record<keyof Settings, string> = {
@@ -105,8 +136,27 @@ export const settingLabels: Record<keyof Settings, string> = {
   reopenAfterWipe: 'Open again after a wipe',
   mercyTurns: 'Turns before a mercy steal',
   stealOpeningTurns: 'Opening turns can be stolen',
-  tiebreak: 'Tie for highest',
+  rideOpeningTurns: 'Opening turns can be ridden',
+  tiebreak: 'Ties',
+  targetMode: 'Target',
+  finalRound: 'Final round',
+  leftoverDice: 'Leftover dice',
 };
+
+export const choiceLabels = {
+  tiebreak: { cutThroat: 'Cut-throat', casual: 'Casual' },
+  targetMode: { threshold: 'Threshold', exact: 'Exact' },
+  leftoverDice: { none: 'None', ride: 'Ride', steal: 'Steal' },
+} as const;
+
+/** The rules that shape a game most, for the setup screen. */
+export function summary(settings: Settings): string {
+  const { targetMode, finalRound, openingScore, leftoverDice } = settings;
+  const ending =
+    targetMode === 'exact' ? 'Exact + Welfare' : finalRound ? 'Final round' : 'No final round';
+  const leftovers = { none: 'no stealing or riding', ride: 'riding', steal: 'stealing' }[leftoverDice];
+  return `${ending}, ${points(openingScore)} to open, ${leftovers}`;
+}
 
 function describeChanges(changes: Partial<Settings>): string {
   const [first, ...others] = Object.entries(changes) as [keyof Settings, unknown][];
@@ -115,6 +165,10 @@ function describeChanges(changes: Partial<Settings>): string {
   const label = settingLabels[key];
   if (typeof value === 'number') return `${label}: ${points(value)}`;
   if (typeof value === 'boolean') return `${label}: ${value ? 'on' : 'off'}`;
+  if (key in choiceLabels) {
+    const options: Record<string, string> = choiceLabels[key as keyof typeof choiceLabels];
+    return `${label}: ${options[value as string]}`;
+  }
   return `${label} changed`;
 }
 
@@ -142,12 +196,16 @@ function describe(event: GameEvent, before: GameState, after: GameState | null):
     }
     case 'steal': {
       const pool = before.pool!;
-      return `${name} stole ${points(pool.points)} from ${nameOf(before, pool.playerId)}`;
+      const verb = before.settings.leftoverDice === 'ride' ? 'is riding' : 'stole';
+      return `${name} ${verb} ${points(pool.points)} from ${nameOf(before, pool.playerId)}`;
     }
     case 'next':
       return `${name} throws ${dice(turn.diceLeft)}`;
-    case 'bank':
+    case 'bank': {
+      const gift = overshoot(before);
+      if (gift) return `${name} went over: ${giftText(before, gift, event.to)}`;
       return `${name} banked ${points(turn.total)}`;
+    }
     case 'bust':
       if (turn.fourTwos) return `${name}’s turn ended on four 2s`;
       return turn.total ? `${name} bust, losing ${points(turn.total)}` : `${name} bust`;

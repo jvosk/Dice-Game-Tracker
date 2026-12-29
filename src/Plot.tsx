@@ -1,5 +1,5 @@
 import { points } from './describe';
-import type { ChartLine, GameState } from './rules';
+import { isExact, type ChartLine, type GameState } from './rules';
 
 // This order keeps neighbours apart for colour-blind players on this background.
 const COLOURS = [
@@ -50,7 +50,8 @@ export function Plot(props: PlotProps) {
   const showTarget = !compact || reached >= target * 0.75;
   const highest = Math.max(reached, showTarget ? target : Math.min(target, 1_000));
   const ceiling = highest * 1.04;
-  const rounds = Math.max(lastRound, 4);
+  // A gift after the last turn sits a little past it.
+  const rounds = Math.max(lastRound, 4, ...lines.flatMap((l) => l.points.map((p) => p.at)));
   const x = (r: number) => left + (r / rounds) * (right - left);
   const y = (score: number) => bottom - (score / ceiling) * (bottom - top);
   const size = Math.min(4, Math.max(2.5, (x(1) - x(0)) * 0.35));
@@ -106,6 +107,7 @@ export function Plot(props: PlotProps) {
       )}
       {!compact && (
         <text x={left + 4} y={y(target) + 13}>
+          {isExact(state) && 'Exactly '}
           {points(target)} to win
         </text>
       )}
@@ -144,27 +146,42 @@ interface LineProps {
 function PlayerLine({ line, x, y, size, compact, showBusts, faded }: LineProps) {
   const colour = colourOf(line);
   let last = { x: x(line.start), y: y(0) };
-  const path = [last];
+  // Gifts are dotted, so the player's own scoring is a new solid piece after each one.
+  const paths = [[last]];
+  const gifts = [];
   const stubs = [];
   const marks = [];
-  for (const { round, turn, solid, stub } of line.points) {
+  for (const [i, { at: position, turn, gift, solid, stub }] of line.points.entries()) {
     const from = last;
-    const at = x(round);
-    if (solid !== null) path.push((last = { x: at, y: y(solid) }));
+    const at = x(position);
+    if (solid !== null) last = { x: at, y: y(solid) };
+    if (gift !== null) {
+      paths.push([last]);
+      gifts.push(
+        <line key={i} class="gift" data-testid="gift" x1={from.x} y1={from.y} x2={at} y2={last.y} stroke={colour} />,
+      );
+      if (!compact) {
+        marks.push(<Mark key={i} kind="gift" x={at} y={last.y} colour={colour} size={size} />);
+      }
+      continue;
+    }
+    if (solid !== null) paths.at(-1)!.push(last);
     if (compact) continue;
     if (turn.outcome === 'banked' && !turn.stolen) {
       marks.push(
-        <Mark key={round} kind={turn.steal ? 'steal' : 'banked'} x={at} y={last.y} colour={colour} size={size} />,
+        <Mark key={i} kind={turn.steal ? 'steal' : 'banked'} x={at} y={last.y} colour={colour} size={size} />,
       );
     } else if (turn.outcome === 'wiped' && solid !== null) {
-      marks.push(<Mark key={round} kind="wiped" x={at} y={last.y} colour={colour} size={size + 1} />);
+      marks.push(<Mark key={i} kind="wiped" x={at} y={last.y} colour={colour} size={size + 1} />);
     }
     // Stolen turns always show; the switch is only about busts.
     if (stub === null || (!turn.stolen && !showBusts)) continue;
+    const lost = turn.stolen ? 'stolen' : turn.outcome === 'over' ? 'over' : 'busted';
+    const testId = lost === 'busted' ? 'bust' : lost;
     stubs.push(
-      <g key={round} class="stub" data-testid={turn.stolen ? 'stolen' : 'bust'}>
+      <g key={i} class="stub" data-testid={testId}>
         <line x1={from.x} y1={from.y} x2={at} y2={y(stub)} stroke={colour} />
-        <Mark kind={turn.stolen ? 'stolen' : 'busted'} x={at} y={y(stub)} colour={colour} size={size} />
+        <Mark kind={lost} x={at} y={y(stub)} colour={colour} size={size} />
       </g>,
     );
   }
@@ -174,14 +191,17 @@ function PlayerLine({ line, x, y, size, compact, showBusts, faded }: LineProps) 
   return (
     <g class={faded ? 'line faded' : 'line'} data-testid={`line-${line.name}`}>
       {stubs}
-      <polyline points={path.map((p) => `${p.x},${p.y}`).join(' ')} stroke={colour} />
+      {paths.map((path, i) => (
+        <polyline key={i} points={path.map((p) => `${p.x},${p.y}`).join(' ')} stroke={colour} />
+      ))}
+      {gifts}
       {marks}
     </g>
   );
 }
 
 interface MarkProps {
-  kind: 'banked' | 'steal' | 'stolen' | 'busted' | 'wiped';
+  kind: 'banked' | 'steal' | 'stolen' | 'busted' | 'wiped' | 'over' | 'gift';
   x: number;
   y: number;
   colour: string;
@@ -200,6 +220,10 @@ export function Mark({ kind, x, y, colour, size }: MarkProps) {
     }
     case 'wiped':
       return <path class="mark" transform={at} d={`M${-s} ${-s}H${s}L0 ${s}Z`} fill={colour} />;
+    case 'gift':
+      return <rect class="mark" transform={at} x={-s} y={-s} width={2 * s} height={2 * s} fill={colour} />;
+    case 'over':
+      return <path class="open" transform={at} d={`M${-s} ${s}H${s}L0 ${-s}Z`} stroke={colour} />;
     case 'stolen':
       return <circle class="open" transform={at} r={s - 0.5} stroke={colour} />;
     case 'busted':

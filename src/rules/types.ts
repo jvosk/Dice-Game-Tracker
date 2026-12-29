@@ -18,7 +18,16 @@ export interface Settings {
   mercyTurns: number;
   /** Off by default: Steal is refused after a player's opening turn. */
   stealOpeningTurns: boolean;
+  /** Ties for highest, and for lowest when points go over an exact target. */
   tiebreak: 'cutThroat' | 'casual';
+  /** 'exact': the first to land on the target wins, and points that go over go to the lowest. */
+  targetMode: 'threshold' | 'exact';
+  /** Off: the first to reach the target wins, once their bank can't be stolen. An exact target never has a final round. */
+  finalRound: boolean;
+  /** What the next player may do with a bank's points and dice. Riding costs its owner nothing. */
+  leftoverDice: 'none' | 'ride' | 'steal';
+  /** Off by default: Ride is refused after a player's opening turn. */
+  rideOpeningTurns: boolean;
 }
 
 export type Meld =
@@ -31,9 +40,11 @@ export type Meld =
 /** What a player can press during play. The app refuses the impossible ones. */
 export type Action =
   | { type: 'meld'; meld: Meld }
+  /** Takes the pool: a steal or a ride, depending on the `leftoverDice` setting. */
   | { type: 'steal' }
   | { type: 'next' }
-  | { type: 'bank' }
+  /** `to` is who the scorer picked, when points go over the target and players tie for lowest. */
+  | { type: 'bank'; to?: PlayerId }
   | { type: 'bust' }
   | { type: 'pass' };
 
@@ -61,7 +72,7 @@ export type EventLog = readonly GameEvent[];
 export type Phase =
   | 'play'
   | 'finalRound'
-  /** The last final-round turn was banked: the next player steals or passes. */
+  /** The bank just made decides the game unless it is stolen: the next player steals or passes. */
   | 'lastSteal'
   | 'tiebreak'
   | 'over';
@@ -88,7 +99,7 @@ export interface Pool {
 
 export interface TurnState {
   melds: readonly Meld[];
-  /** The pool taken by pressing Steal, already included in `total`. */
+  /** The pool taken by pressing Steal or Ride, already included in `total`. */
   stolen: Pool | null;
   total: number;
   diceLeft: number;
@@ -102,17 +113,29 @@ export interface TurnState {
 
 export interface TurnRecord {
   playerId: PlayerId;
-  outcome: 'banked' | 'busted' | 'wiped';
-  /** Whole turn total, including any stolen pool. */
+  /** 'over' is a bank that went past an exact target, so the player kept none of it. */
+  outcome: 'banked' | 'busted' | 'wiped' | 'over';
+  /** Whole turn total, including any pool taken. */
   total: number;
   /** True if the turn began by stealing. */
   steal: boolean;
+  /** True if the turn began by riding. */
+  ride: boolean;
   /** True once the next player has banked this turn's points as their own. */
   stolen: boolean;
   tiebreak: boolean;
   /** Counts the player's own turns, but starts at the current round for a late joiner. */
   round: number;
   /** The player's game score after this turn, less any points stolen since. */
+  score: number;
+  /** Who got the points when this turn went over the target. */
+  gifts: readonly Gift[];
+}
+
+export interface Gift {
+  playerId: PlayerId;
+  points: number;
+  /** Their game score with the gift. */
   score: number;
 }
 
@@ -134,13 +157,15 @@ export interface GameState {
   /** Null once the game is over. */
   currentPlayerId: PlayerId | null;
   turn: TurnState;
-  /** What the current player could take by pressing Steal now. */
+  /** What the current player could take by pressing Steal or Ride now. */
   pool: Pool | null;
   /** Finished turns, oldest first. A pass is not a turn. */
   turns: readonly TurnRecord[];
   /** In the final round, who has yet to finish their last turn, in order. */
   lastTurnsDue: readonly PlayerId[];
   tiebreak: TiebreakState | null;
+  /** With no final round, who wins unless the current player steals their bank. */
+  winningUnlessStolen: PlayerId | null;
   /** Empty until the game is over; several under a casual tie. */
   winnerIds: readonly PlayerId[];
 }

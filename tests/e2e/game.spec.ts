@@ -372,7 +372,9 @@ test('house rules carry over to a new game, and can be reset', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Use standard rules' })).toBeDisabled();
   await set(page, 'Single 5', '75');
   await open(page, 'New game');
-  await expect(page.getByText('Your other rule changes carry over')).toBeVisible();
+  await open(page, 'Game settings');
+  await expect(page.getByLabel('Single 5', { exact: true })).toHaveValue('75');
+  await open(page, 'Back');
   await page.getByRole('button', { name: 'Start game' }).tap();
   await expect(key(page, '5')).toContainText('75');
   await open(page, 'Settings');
@@ -484,4 +486,148 @@ test('a game takes at most ten players', async ({ page }) => {
   await expect(page.getByText('A game has at most 10 players.')).toBeVisible();
   await page.getByLabel('Remove Cat').tap();
   await expect(page.getByLabel('New player')).toBeVisible();
+});
+
+async function startExact(page: Page, names: string[], target: number, ties = 'Cut-throat') {
+  await page.goto('/');
+  for (let i = 2; i < names.length; i++) await page.getByText('Add player').tap();
+  for (const [i, name] of names.entries()) await player(page, i + 1).fill(name);
+  await open(page, 'Game settings');
+  await open(page, 'Use Exact target + Welfare');
+  await page.getByLabel('Ties').selectOption(ties);
+  await set(page, 'Points to win', String(target));
+  await open(page, 'Back');
+  await page.getByRole('button', { name: 'Start game' }).tap();
+}
+
+test('rules can be changed from the setup screen, and survive a reload', async ({ page }) => {
+  await page.goto('/');
+  await player(page, 1).fill('Ann');
+  await player(page, 2).fill('Ben');
+  await open(page, 'Game settings');
+  await expect(page.getByRole('button', { name: 'Use standard rules' })).toBeDisabled();
+  await set(page, 'Single 5', '75');
+  await open(page, 'Use Exact target + Welfare');
+  await expect(page.getByLabel('Points to win')).toHaveValue('10000');
+  await expect(page.getByLabel('Single 5', { exact: true })).toHaveValue('75');
+  await expect(page.getByLabel('Four 2s wipe the score')).toBeChecked();
+  await expect(page.getByLabel('Opening turns can be stolen')).toHaveCount(0);
+  await noSideways(page);
+  await shot(page, 'setup-settings');
+  await open(page, 'Back to players');
+  await expect(player(page, 2)).toHaveValue('Ben');
+  await expect(page.getByLabel('Points to win')).toHaveValue('10000');
+  await page.reload();
+  await expect(page.getByTestId('rules')).toHaveText(
+    'Exact + Welfare, 500 to open, no stealing or riding',
+  );
+  await noSideways(page);
+  await shot(page, 'setup-exact');
+  await page.getByRole('button', { name: 'Start game' }).tap();
+  await expect(page.getByTestId('standings')).toContainText('Exactly 10,000 to win');
+  await expect(key(page, '5')).toContainText('75');
+});
+
+test('with leftover dice off, the third button is always Next', async ({ page }) => {
+  await startExact(page, ['Ann', 'Ben'], 10_000);
+  await expect(key(page, '→')).toBeDisabled();
+  await press(page, '1', 'Bank');
+  await expect(key(page, '→')).toBeDisabled();
+  await expect(key(page, 'Steal')).toHaveCount(0);
+  await press(page, '1');
+  await expect(key(page, '→')).toBeEnabled();
+});
+
+test('a bank over the target warns first, then goes to the lowest player', async ({ page }) => {
+  await startExact(page, ['Ann', 'Ben', 'Cat'], 1_000);
+  await press(page, '666', 'Bank', '333', 'Bank', '1', 'Bank', '555');
+  await expect(page.getByTestId('hint')).toHaveText('Over by 100: Cat gets 500');
+  await expect(key(page, 'Bank')).toContainText('over by 100');
+  await expectFits(page);
+  await shot(page, 'over');
+  await press(page, 'Bank');
+  await expect(page.getByTestId('last')).toHaveText('Ann went over: Cat gets 500');
+  await expect(row(page, 'Cat')).toContainText('600');
+  await expect(row(page, 'Ann')).toContainText('600');
+  await expect(page.locator('.live .gift')).toHaveCount(1);
+  await press(page, '1', 'Bank');
+  await open(page, 'Chart');
+  await expect(page.getByTestId('gift')).toHaveCount(1);
+  await expect(page.getByTestId('over')).toHaveCount(1);
+  await noSideways(page);
+  await shot(page, 'chart-gift');
+  await open(page, 'Earlier turn');
+  await open(page, 'Earlier turn');
+  await expect(page.getByTestId('readout')).toContainText('+100, gift +500');
+  await open(page, 'Back');
+  await press(page, 'Undo', 'Undo', 'Undo');
+  await expect(row(page, 'Cat')).toContainText('100');
+});
+
+test('the scorer picks who gets the points when players tie for lowest', async ({ page }) => {
+  await startExact(page, TEN, 1_000);
+  await press(page, '666', 'Bank', ...TEN.slice(1).map(() => 'Bust'), '555', 'Bank');
+  const picker = page.getByRole('region', { name: 'Who gets the points' });
+  await expect(picker.getByRole('button')).toHaveCount(10);
+  for (const button of await picker.getByRole('button').all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await shot(page, 'picker');
+  await open(page, 'Cancel');
+  await expect(page.getByTestId('total')).toHaveText('500');
+  await press(page, 'Bank');
+  await open(page, 'Jo');
+  await expect(page.getByTestId('last')).toHaveText('Annabelle-Josephine went over: Jo gets 500');
+  await press(page, 'Undo');
+  await expect(page.getByTestId('total')).toHaveText('500');
+  await expect(keypad(page)).toBeVisible();
+});
+
+test('landing exactly on the target wins at once', async ({ page }) => {
+  await startExact(page, ['Ann', 'Ben', 'Cat'], 500, 'Casual');
+  await press(page, '444', 'Bank', '222', 'Bank', '222', 'Bank', '666');
+  await expect(page.getByTestId('hint')).toHaveText('Over by 500: Ben and Cat get 300 each and win');
+  await press(page, 'Bank');
+  await expect(page.getByTestId('winner')).toHaveText('Ben and Cat share the win');
+  await open(page, 'Undo');
+  await press(page, 'Undo', '1', 'Bank');
+  await expect(page.getByTestId('winner')).toHaveText('Ann wins');
+});
+
+test('riding leaves both players their points', async ({ page }) => {
+  await start(page, ['Ann', 'Ben']);
+  await open(page, 'Settings');
+  await page.getByLabel('Leftover dice').selectOption('Ride');
+  await expect(page.getByLabel('Opening turns can be ridden')).not.toBeChecked();
+  await page.getByLabel('Opening turns can be ridden').tap();
+  await open(page, 'Back');
+  await press(page, '666', 'Bank');
+  await expect(page.getByTestId('melds')).toContainText('Can ride 600 from Ann, 3 dice');
+  await press(page, 'Ride');
+  await expect(page.getByTestId('last')).toHaveText('Ben is riding 600 from Ann');
+  await press(page, '1', 'Bank');
+  await expect(row(page, 'Ann')).toContainText('600');
+  await expect(row(page, 'Ben')).toContainText('700');
+});
+
+test('the final round can be switched off, and is hidden under an exact target', async ({ page }) => {
+  await start(page, ['Ann', 'Ben'], 1_000);
+  await open(page, 'Settings');
+  await expect(page.getByLabel('Final round')).toBeChecked();
+  await page.getByLabel('Target').selectOption('Exact');
+  await expect(page.getByLabel('Final round')).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Target: Exact');
+  await page.getByLabel('Target').selectOption('Threshold');
+  await page.getByLabel('Final round').tap();
+  await expect(page.getByLabel('Ties')).toHaveCount(0);
+  await noSideways(page);
+  await shot(page, 'target-settings');
+  await open(page, 'Back');
+  // An opening turn can't be stolen, so the second bank is the one that waits.
+  await press(page, '1', 'Bank', 'Bust', 'Straight', 'Bank');
+  await expect(page.getByTestId('standings')).toContainText('Steal, or Ann wins');
+  await expect(key(page, '1')).toBeDisabled();
+  await expectFits(page);
+  await press(page, 'Steal', 'Bust');
+  await expect(page.getByTestId('winner')).toHaveText('Ann wins');
 });
