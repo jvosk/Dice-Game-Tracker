@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addRequest, addUndo, nextPlayerId, startLog } from '../../src/log';
-import { loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
+import { listGames, loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
 
 function memory() {
   const data = new Map<string, string>();
@@ -8,6 +8,10 @@ function memory() {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => void data.set(key, value),
     removeItem: (key) => void data.delete(key),
+    key: (index) => [...data.keys()][index] ?? null,
+    get length() {
+      return data.size;
+    },
   };
   return { data, open: () => store };
 }
@@ -51,6 +55,17 @@ describe('storage', () => {
     data.set('marbles.game.1', '[{"type":"start"');
     expect(loadGame(open)).toEqual({ status: 'unreadable' });
     expect(data.get('marbles.game.1')).toBe('[{"type":"start"');
+  });
+
+  it('lists every game, newest first, and a damaged one doesn’t hide the rest', () => {
+    const { data, open } = memory();
+    expect(listGames(open)).toEqual([]);
+    for (const at of [9, 10, 11]) saveGame(open, startLog(['Ann', 'Ben'], 5_000, at));
+    saveDraft(open, { names: ['Ann', ''], target: '' });
+    data.set('marbles.game.10', '[{"type":"start"');
+    const games = listGames(open);
+    expect(games.map((saved) => saved.at)).toEqual([11, 10, 9]);
+    expect(games.map((saved) => saved.game?.state.players.length)).toEqual([2, undefined, 2]);
   });
 
   it('reports a refused save', () => {

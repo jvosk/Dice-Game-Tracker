@@ -11,11 +11,12 @@ interface Props {
   unreadable: boolean;
   inProgress: boolean;
   onStart: (names: string[], target: number, rules: Settings) => void;
+  onHistory: () => void;
   onCancel: (() => void) | null;
 }
 
 export function SetupScreen(props: Props) {
-  const { initial, onChange, unreadable, inProgress, onStart, onCancel } = props;
+  const { initial, onChange, unreadable, inProgress, onStart, onHistory, onCancel } = props;
   // Each row keeps its own id, so an input follows its name when rows move.
   const [rows, setRows] = useState(() => initial.names.map((name, id) => ({ id, name })));
   const [targetText, setTargetText] = useState(initial.target);
@@ -81,7 +82,12 @@ export function SetupScreen(props: Props) {
 
   return (
     <main class="setup">
-      <h1>{inProgress ? 'New game' : 'Mississippi Marbles'}</h1>
+      <div class="title">
+        <h1>{inProgress ? 'New game' : 'Mississippi Marbles'}</h1>
+        <button type="button" onClick={onHistory}>
+          History
+        </button>
+      </div>
       {unreadable && (
         <p class="warning" role="alert">
           The saved game couldn’t be opened. It is still stored on this phone.

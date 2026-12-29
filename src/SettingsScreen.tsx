@@ -16,11 +16,13 @@ interface Props {
   onPress: (request: Request) => void;
   onUndo: () => void;
   onNewGame: () => void;
+  onHistory: () => void;
   onClose: () => void;
 }
 
 /** Every change here is an event of its own, logged as soon as it is made. */
-export function SettingsScreen({ log, state, onPress, onUndo, onNewGame, onClose }: Props) {
+export function SettingsScreen(props: Props) {
+  const { log, state, onPress, onUndo, onNewGame, onHistory, onClose } = props;
   // Undo here only reaches changes made since the screen was opened.
   const [openedAt] = useState(log.length);
   const changed = (undoTarget(log) ?? 0) > openedAt;
@@ -47,6 +49,9 @@ export function SettingsScreen({ log, state, onPress, onUndo, onNewGame, onClose
       <section>
         <button type="button" class="wide" onClick={onNewGame}>
           New game
+        </button>
+        <button type="button" class="wide" onClick={onHistory}>
+          Match history
         </button>
       </section>
       {log.length > openedAt && (

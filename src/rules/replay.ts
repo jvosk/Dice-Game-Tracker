@@ -14,10 +14,12 @@ import type {
   Pool,
   Request,
   Settings,
+  Step,
   TiebreakState,
   TurnRecord,
   TurnState,
 } from './types';
+import { RULES_VERSION } from './version';
 
 /**
  * The working state. It differs from GameState in one way: `bank` stays put
@@ -93,9 +95,22 @@ export function undoTarget(log: EventLog): number | null {
 
 /** Replays the whole event log into the current game state. */
 export function replay(log: EventLog): GameState {
+  return run(log);
+}
+
+/** Every event still in effect after the start, oldest first. Undone events are left out. */
+export function steps(log: EventLog): Step[] {
+  const all: Step[] = [];
+  run(log, (step) => all.push(step));
+  return all;
+}
+
+function run(log: EventLog, onStep?: (step: Step) => void): GameState {
   const [start, ...events] = applied(log);
   if (start?.type !== 'start') throw new Error('The log must begin with a start event');
   if (start.players.length < 2) throw new Error('A game needs at least two players');
+  const version = start.rulesVersion ?? 1;
+  if (version > RULES_VERSION) throw new Error(`The game needs rules version ${version}`);
 
   const settings = complete(start.settings);
   const game: Game = {
@@ -113,15 +128,19 @@ export function replay(log: EventLog): GameState {
     winningUnlessStolen: null,
     winnerIds: [],
   };
+  let before = view(game);
   for (const event of events) {
     if (event.type === 'start' || event.type === 'undo') {
       throw new Error(`Cannot replay event ${event.id}: unexpected ${event.type}`);
     }
-    const reason = refusal(view(game), event);
+    const reason = refusal(before, event);
     if (reason) throw new Error(`Cannot replay event ${event.id} (${event.type}): ${reason}`);
     apply(game, event);
+    const after = view(game);
+    onStep?.({ event, before, after });
+    before = after;
   }
-  return view(game);
+  return before;
 }
 
 function view(game: Game): GameState {

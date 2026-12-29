@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ChartScreen } from './ChartScreen';
 import { GameScreen } from './GameScreen';
+import { HistoryScreen } from './HistoryScreen';
 import { addRequest, addUndo, startLog } from './log';
 import { mississippiMarbles, replay, type EventLog, type Request, type Settings } from './rules';
 import { ResultScreen } from './ResultScreen';
@@ -19,6 +20,8 @@ export function App() {
   const latest = useRef(log);
   const [settingUp, setSettingUp] = useState(() => loadDraft(store) !== null);
   const [view, setView] = useState<'game' | 'chart' | 'settings'>('game');
+  // Opens over any other screen, which is back as it was when this closes.
+  const [history, setHistory] = useState(false);
   const [saved, setSaved] = useState(true);
   const state = useMemo(() => log && replay(log), [log]);
 
@@ -60,6 +63,12 @@ export function App() {
     closeSetup();
   };
 
+  if (history) {
+    const playing = log && state?.phase !== 'over' ? log[0]!.at : null;
+    return <HistoryScreen store={store} playing={playing} onClose={() => setHistory(false)} />;
+  }
+  const openHistory = () => setHistory(true);
+
   if (!log || !state || settingUp) {
     const initial = {
       rules,
@@ -74,6 +83,7 @@ export function App() {
         unreadable={!log && loaded.status === 'unreadable'}
         inProgress={!!state && state.phase !== 'over'}
         onStart={start}
+        onHistory={openHistory}
         onCancel={state ? closeSetup : null}
       />
     );
@@ -87,9 +97,12 @@ export function App() {
   const close = () => setView('game');
   const screen = () => {
     if (view === 'chart') return <ChartScreen state={state} onClose={close} />;
-    if (state.phase === 'over') return <ResultScreen {...shared} onNewGame={newGame} />;
+    if (state.phase === 'over') {
+      return <ResultScreen {...shared} onNewGame={newGame} onHistory={openHistory} />;
+    }
     if (view === 'settings') {
-      return <SettingsScreen {...shared} onNewGame={newGame} onClose={close} />;
+      const more = { onNewGame: newGame, onHistory: openHistory, onClose: close };
+      return <SettingsScreen {...shared} {...more} />;
     }
     return <GameScreen {...shared} onSettings={() => setView('settings')} />;
   };

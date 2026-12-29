@@ -1,12 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-const keypad = (page: Page) => page.getByRole('region', { name: 'Scoring' });
-
-/** Finds a scoring button by its label, ignoring the small print under it. */
-const key = (page: Page, label: string) =>
-  keypad(page)
-    .getByRole('button')
-    .filter({ has: page.locator(`xpath=self::*[text()="${label}"]`) });
+import { key, keypad, noSideways, open, press } from './page';
 
 const player = (page: Page, seat: number) => page.getByLabel(`Player ${seat}`, { exact: true });
 const row = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
@@ -20,10 +13,6 @@ async function start(page: Page, names: string[], target?: number) {
   await page.getByRole('button', { name: 'Start game' }).tap();
 }
 
-async function press(page: Page, ...labels: string[]) {
-  for (const label of labels) await key(page, label).tap();
-}
-
 async function expectFits(page: Page) {
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
@@ -35,8 +24,6 @@ async function expectFits(page: Page) {
   for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
 }
 
-const open = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).tap();
-
 async function newGame(page: Page) {
   await open(page, 'Settings');
   await open(page, 'New game');
@@ -47,11 +34,6 @@ async function set(page: Page, label: string, value: string) {
   await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByLabel(label, { exact: true }).press('Enter');
 }
-
-const noSideways = async (page: Page) =>
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-  ).toBeLessThanOrEqual(0);
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `test-results/${name}-${page.viewportSize()!.width}.png` });

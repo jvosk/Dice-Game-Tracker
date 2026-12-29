@@ -1,4 +1,5 @@
 import {
+  RULES_VERSION,
   mississippiMarbles,
   refusal,
   replay,
@@ -24,7 +25,7 @@ export function startLog(
 ): EventLog {
   const players = names.map((name, i) => ({ id: `p${i + 1}`, name }));
   const settings = { ...rules, target };
-  return [event([], at, { type: 'start', players, settings })];
+  return [event([], at, { type: 'start', rulesVersion: RULES_VERSION, players, settings })];
 }
 
 /** The next free player id. Ids are never reused, even after an undo or a removal. */
