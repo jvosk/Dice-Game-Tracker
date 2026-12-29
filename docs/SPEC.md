@@ -1,0 +1,333 @@
+# Mississippi Marbles score tracker: specification
+
+Dec 29, 2026 · @Josh V
+
+## Recommendation
+
+Build a tap-as-you-keep tracker for Mississippi Marbles as a single-page web app. It keeps the score; the players police the rules.
+
+- **Default rules:** 700 to open, 11,000 or more to win, stealing on.
+- **Input:** one key per meld, on screen or on a wireless numpad.
+- **Only physically impossible input is refused; game rules are not enforced, apart from the tiebreak Bank button**. Undo fixes mistakes.
+- **Core design choice:** store an event log and derive scores from it, so undo and stealing stay consistent.
+
+## Recommended ruleset groups
+
+Mississippi Marbles is the only preset in the MVP. The MVP scope lists what can be edited.
+
+| Setting | Mississippi Marbles default |
+| --- | --- |
+| Open with | 700 in one turn |
+| Win | 11,000 or more, then the final round; highest score wins |
+| Single 1, single 5 | 100, 50 |
+| Three 1s | 500 |
+| Other triples | 100 × face |
+| Four, five, six of a kind | Doubling: each extra die doubles the triple (6s: 1,200, 2,400, 4,800) |
+| Other options for four or more | Fixed 1,000 / 3,000 / 5,000 (editable); linear, adding the triple value per die |
+| Straight, three pairs | 2,000, 1,500; single pairs never score |
+| Four 2s | Score wiped to zero in regular play; elimination in a tiebreak (can be switched off) |
+| Open again after a wipe | Required (editable) |
+| Leftover dice | Steal |
+| Mercy rule | After 3 turns (editable) |
+| Tiebreak | Cut-throat (default) or casual shared win |
+| Three-bust penalty | Off |
+
+Presets for later:
+
+| Setting | Quick | Standard | High Stakes | Exact / Welfare |
+| --- | --- | --- | --- | --- |
+| Target | 5,000 | 10,000 | 10,000 | 10,000 exact |
+| Open with | 0 | 500 | 500 | 500 |
+| Endgame | Final round | Final round | Final round | First exact |
+| Leftover dice | Off | Off | Ride, both keep points | Off |
+| Special | None | None | Optional +1,000 bonus | Overshoot goes to lowest |
+
+### What the app calculates
+
+- Meld values, turn total, dice left and hot dice.
+- Four 2s: when the wipe is on, clear the score (regular play) or eliminate the player (tiebreak).
+- Steals: a banked steal removes the previous player’s turn points; a bust leaves them.
+- Final round: starts once a winning score is banked and survives the next player’s choice. Each other player then gets one turn, and the last bank can still be stolen.
+- Winner: with a final-round ending, the highest score after it; a tie for highest goes to the tiebreak setting (cut-throat plays off, casual shares the win). Under the later First exact ending, the first to bank exactly the target wins, with no tiebreak.
+
+### What the players police
+
+- The 700 opening. Any bank is treated as valid.
+- No stealing an opening turn.
+- Who may steal, including the optional mercy rule.
+
+## Tracker design
+
+The tracker is tap-as-you-keep only: each meld is keyed as it is set aside, and the app does the adding.
+
+### A turn
+
+1. The app shows whose turn it is, their score and any pool that can be stolen with its dice count.
+2. To steal, press Steal (`+`) first. To start fresh, key the first meld.
+3. Key each meld. Next (`+`) between throws is optional.
+4. Press Bank or Bust. The app updates scores and moves to the next player. If the last final-round turn is banked, the next player can press Steal (+) and play on, or Pass. Until Steal is pressed, the Bust button reads Pass. A pass ends the game and is logged as a pass, not a bust.
+
+### Four 2s
+
+With the wipe on, `2` then `*` applies it at once, then holds the turn. Press Bust to move on, or Undo if it was a mistake. With the wipe off, the same keys score four of a kind.
+
+### Impossible input and Undo
+
+The app refuses input that can’t physically happen. Touch buttons are greyed out; a numpad press shows a short error message.
+
+- A meld needing more dice than are left.
+- `*` anywhere but directly after a triple or another `*`, or when that triple used the last die.
+- `+` as the first press with nothing to steal, or twice in a row.
+- Bank before the player has keyed a scoring meld.
+- After four 2s with the wipe on, anything except Bust or Undo.
+
+Game rules are still left to the players, with one exception: in a tiebreak, Bank stays greyed out until the turn total beats the high score. Each Undo reverses the latest applied event, including a player removal, across turns if pressed repeatedly. Refused input is not logged.
+
+### Stealing and edits during a game
+
+- If all dice scored before the bank, the stealer gets all six.
+- Removing a player keeps any live pool for the next player. Reordering is not supported.
+- If reopening after a wipe is off, a wiped player stays on the board and their turn count continues.
+
+### Screen
+
+| Area | Shows |
+| --- | --- |
+| Header | Player, banked score, points to open or to win |
+| Turn | Turn total, dice left, melds keyed, pool being stolen |
+| Standings | All scores, who is on the board, final round status |
+| Last action | The most recent event, so a wrong key is easy to spot |
+| Hints | Hot dice, mercy steal available, opening turn (can’t be stolen) |
+
+Hints are information only; only the impossible-input checks block a key.
+
+### Tiebreak screen
+
+| Area | Shows |
+| --- | --- |
+| Banner | Tiebreak, high score to beat and who holds it |
+| Players | Tied players in seat order, each marked in or out |
+| Turn | Turn total, dice left, points still needed to beat the high score |
+| Actions | Meld buttons, Steal when a pool exists, Bank, Bust, Undo |
+| Result | Winner, or all tied names under the casual setting |
+
+Under the cut-throat setting, only the players tied for highest after the final round play off. The high score starts at zero. Play starts with the first tied player in seat order after whoever took the last turn or pass. If the game ended with a pass, that player may steal the passed-on bank, unless it was their own or an opening turn; otherwise they start fresh. A steal adds to the tiebreak score only; no game score changes. Bank stays greyed out until the turn total beats the high score, and Bust concedes.
+
+### Phone buttons
+
+| Left | Middle | Right |
+| --- | --- | --- |
+| 1 | 5 | +die |
+| 111 | 222 | 333 |
+| 444 | 555 | 666 |
+| Straight | 3 pairs | Steal / Next |
+| Undo | Bust | Bank |
+
+The wireless numpad is optional and does the same actions; see the keying section. The chart and settings open from the standings area, away from the scoring buttons.
+
+### Recorded for stats
+
+Every key is saved with its time. That gives banks, busts, points lost, steals tried and won, and dice left. Per-throw figures are reliable only when Next was pressed.
+
+### Later: shorthand totals toggle
+
+A setup option could accept one total per turn, where `4` then ½ means 450. It would add a turn-total event to the same log, with no dice detail and no automatic four-2s wipe.
+
+## Score chart
+
+Plot banked score by turn number, one solid line per player, with busts as an optional overlay.
+
+| Event | Display |
+| --- | --- |
+| Banked turn | Solid line to the new score, with a dot |
+| Bust | Faded dashed stub from the last score, sized to the whole turn total including any stolen pool, ending in ✕; solid line stays flat |
+| Stolen turn | The earlier player’s gain drops back; faded dashed stub marked as stolen |
+| Banked steal | Diamond marker on the gain |
+| Tiebreak turns | Tied players only: their lines extend past the last turn. Each point is the game-end score plus that turn’s total, not a running sum. Banks are solid; a bust is a dashed stub from the last point. Example from 11,700: banks of 700 and 1,450 plot at 12,400 and 13,150, then a bust on 850 draws a stub to 12,550. Tiebreak points never drop back, even when stolen. |
+| Four 2s wipe | Solid drop to zero with a distinct marker |
+| Target | Horizontal reference line |
+
+- A “Show busts” switch defaults to on.
+- Tapping a name highlights that player and fades the rest, which matters on a 6" screen.
+- Turn number means each player’s own turn count, so lines align by round. Skipped or late turns leave gaps.
+
+## Tap-as-you-keep keying
+
+Give each meld its own key, identified by what was kept rather than by points. Score and dice count then stay exact, including hot dice, with no key between throws.
+
+### Keys
+
+| Action | Dice used | Numpad key |
+| --- | --- | --- |
+| Triple 1 to 6 | 3 | `1` to `6` |
+| Single 1 | 1 | `0` |
+| Single 5 | 1 | `.` |
+| Extra matching die | 1 | `*` |
+| Straight | 6 | `7` |
+| Three pairs | 6 | `8` |
+| Next throw; as first press, steal | 0 | `+` |
+| Undo | – | `/` |
+| Bank, Bust | – | Enter, `-` |
+
+The phone shows the same actions as labelled buttons. Each `*` adds a matching die to a triple, scored by the doubling, fixed or linear setting.
+
+## MVP
+
+The MVP is a static, offline-capable web page with no server or accounts.
+
+| Area | In the MVP | Later |
+| --- | --- | --- |
+| Setup | Names, order, target | Saved groups |
+| Presets | Mississippi Marbles; editable target, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes, Exact / Welfare; Off and Ride leftover dice; other endings |
+| Input | Meld keys on screen and numpad, `+`, Undo, refusal of impossible input | Shorthand totals toggle |
+| Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty, exact and overshoot, rarer melds |
+| Screen | Player, turn total, dice left, standings, last action, tiebreak |  |
+| Game editing | Rename, add, remove | Manual score edits (TBD) |
+| Stats | Score chart with busts | Luck and decision analysis, timing inference |
+
+Save timestamps and `+` presses from the start, so later analysis works on early games.
+
+### Build order
+
+1. Rules engine: replay the event log into scores, turn and dice left, with tests.
+2. Touch screen: setup, scoring, tiebreak screen, undo, autosave.
+3. Numpad: read physical key codes, so Num Lock and regional decimal keys don’t matter.
+4. Chart and in-game settings.
+5. Offline install and keeping the screen awake, served over HTTPS.
+
+### Tests that must pass
+
+- `1` then `*` scores four 1s as 1,000, using 4 dice.
+- `6` then `*` `*` scores 2,400 doubling, 3,000 fixed, 1,800 linear.
+- `2` then `*` with the wipe on clears the score; only Bust or Undo is then accepted. With it off, the keys score four of a kind.
+- Using all six dice resets the count to six.
+- With three dice left, a triple followed by `*` is refused, as is a straight.
+- Repeated Undo walks back across turns, after which a refused key can be accepted.
+- B steals from A and banks: A gets nothing. C then steals from B and banks: B gets nothing. If C busts, B keeps the pool.
+- A winning bank that is stolen does not start the final round.
+- A busted steal, or a fresh start by the next player, starts it, and that turn is that player’s last.
+- The last final-round bank can be stolen; a pass or bust ends the game, and a pass is not counted as a bust.
+- In a tiebreak, the first player can start fresh or steal, and no game score changes.
+- In a tiebreak, four 2s eliminates without wiping the score. Tiebreak chart points are the game-end score plus that turn’s total.
+- A tiebreak ends when one player is left.
+- The highest score after the final round wins. A tie for highest starts a cut-throat tiebreak among only those players, or is shared under casual.
+- A wipe resets only that player’s turns-on-board count.
+- Removing a player leaves a live pool available.
+- Undo after a steal restores both players, and Undo restores a removed player.
+- Reloading mid-turn restores the same state.
+
+## Draft scoping prompt
+
+```
+Build the MVP of a score tracker for Mississippi Marbles, a six-dice
+push-your-luck game played with physical dice. It is a static, offline-capable,
+single-page mobile web app for 2+ players sharing one ~6" phone, with an
+optional wireless numpad. No dice rolling, camera, server or accounts.
+
+The attached document is the specification. Use these sections:
+- Rule decisions: authoritative if sections disagree.
+- Recommended ruleset groups: the Mississippi Marbles table and what the app
+  calculates or leaves to players. Ignore the presets for later.
+- Tracker design: turn flow, screens, phone buttons, input checks, Undo,
+  stealing, adding, renaming and removing players, and tiebreak.
+- Tap-as-you-keep keying: the Keys table.
+- Score chart.
+- MVP: scope, build order and tests.
+Ignore the shorthand totals toggle. The Reference tab is background only.
+
+Data: append-only event log with timestamps; derive all scores and stats from
+it. Keep room for a future shorthand-total entry event.
+
+Refuse physically impossible input, but do not enforce game rules, apart from
+greying out Bank in a tiebreak until the high score is beaten.
+```
+
+## Rule decisions
+
+| Topic | Default |
+| --- | --- |
+| Opening turn | Stealing it depends on the ruleset. For now the app does not block it in regular play, including Steal or Pass when the game’s last bank was an opening turn |
+| Steal result | Banked: previous player gets nothing. Bust: previous player keeps the turn |
+| Steal chains | Continue until a fresh start or bust |
+| All dice used before a bank | Stealer gets all six |
+| Impossible input | Refused; game rules are not enforced, except tiebreak Bank |
+| Final round | Starts when a winning score is banked and kept |
+| Winner | Highest score after the final round; a tie for highest goes to the tiebreak setting |
+| Last final-round turn | Can be stolen: next in seat order steals (+) or passes (Pass, on the Bust key; not counted as a bust); ends at the first pass or bust |
+| Tiebreak | Cut-throat (default): beat the high score or be out, stealing allowed. Casual: shared win |
+| First tiebreak turn | High score is zero; start fresh, or steal a bank passed on at game end if not their own |
+| Tiebreak order | Seat order, starting after whoever took the last turn or pass |
+| Tiebreak high score | Must be strictly beaten |
+| Tiebreak stealing | Only from the turn just before; after a bust, start fresh |
+| Tiebreak and game scores | Unchanged, including when stealing |
+| Four 2s | Wipes in regular play, eliminates in a tiebreak; Bust or Undo to move on |
+| Four 2s plus a pair | No extra key; keying it as three pairs is the players’ call |
+| Two triples | No key; enter as two triples |
+| Steal before opening | Never, except by the mercy rule |
+| Mercy rule | Unopened or wiped player may steal once the previous player has been on the board 3 turns (editable) |
+| Turns counted for mercy | Previous player’s turns after their opening turn |
+| Mercy stealer’s opening | Carried points count toward 700; if banked, can’t be stolen |
+| Opening again after a wipe | Required (editable); counts as an opening turn and resets only that player’s count |
+| Wipe with reopening off | Stays on board; count continues |
+| Four 2s during a steal | Previous player keeps the turn |
+| Busted steal on the chart | Stub shows the whole turn total |
+| Tiebreak turns on the chart | Tied players’ lines extend: game-end score plus that turn’s total |
+| Undo in the event log | Recorded as its own event that refers to the event it undoes; replay skips the undone event |
+| Setting changes during a game | Never rescore earlier turns; players who want that start a new game |
+| Manual score edit | Not in the MVP; when added, puts the player on the board |
+| Removing a player | Live pool stays; reordering not supported |
+| Removing the current player mid-turn | Their keyed melds are discarded; the pool stays |
+| Four, five, six of a kind | Doubling; fixed or linear as options |
+| Late joiner | Starts at zero, must open, joins at the end of the order |
+| Failed openings and bust streak (later) | Don’t count (advanced toggle) |
+| Penalty below zero (later) | Not allowed (advanced toggle) |
+| Overshoot with tied lowest (Exact preset, later) | Each receives the total; or scorer picks, or split |
+
+# Reference: how the family varies
+
+These are folk games, so the same name can mean different rules at different tables. Treat names as preset labels and every rule as a setting. Related names include Dix Mille, Ten Thousand, Greed, Hot Dice, Squelch, Zilch and Zonk ([Wikipedia: Farkle](https://en.wikipedia.org/wiki/Farkle)).
+
+## Dice scoring
+
+| Combination | Common value | Variants seen |
+| --- | --- | --- |
+| Single 1 / single 5 | 100 / 50 | Single 5s don’t score |
+| Three 1s | 1,000 | 300 (Pocket Farkel), 500 (Mississippi Marbles) |
+| Three 2s to 6s | face × 100 | Largely stable |
+| Four, five, six of a kind | No single standard | Add, double or fixed values; six of a kind may win outright |
+| Three pairs | 1,500 | 500 to 2,000, or not scored |
+| Straight 1–6 | 1,500 | 1,000 to 3,000, or not scored |
+| Other melds | Not scored | Two triples, full house, short straight, four of a kind plus pair |
+| No scoring dice on six | Bust | 500 points |
+
+Sources: [Wikipedia: Farkle](https://en.wikipedia.org/wiki/Farkle), [Dice Game Depot](https://dicegamedepot.com/farkle-rules/), [Mississippi Marbles write-up](https://abitdicey.blogspot.com/2012/02/mississippi-marbles.html?m=1).
+
+## Turn and game rules
+
+| Rule | Variants seen |
+| --- | --- |
+| Target | 5,000, 10,000, 11,000, 20,000 |
+| Opening threshold | None, 350, 400, 500, 600, [650](https://dice.pixelcards.ca/), 700, 750, 1,000 |
+| Minimum every turn | None, 300 or 350 |
+| Endgame | One last turn each; immediate win; [exact total](https://lcs.lethsd.ab.ca/download/440700) |
+| Overshoot in exact play | Turn is void, or its points go to the lowest player ([Welfare](https://dicegamedepot.com/farkle-rules/)) |
+| Hot dice | May reroll; must reroll (as in [boxed Greed](https://www.geekyhobbies.com/greed-rules/)) |
+| Repeated busts | Three in a row costs 500 or 1,000 |
+| Disaster roll | Four 2s voids the turn, or wipes the whole score |
+| Ending in 50 | Some [5000 rules](https://play.google.com/store/apps/details?id=com.frederic.the5000&hl=en_US) force another roll |
+
+## Riding and stealing
+
+| Variant | What the next player gets | What the previous player loses |
+| --- | --- | --- |
+| [High stakes / ride](https://en.wikipedia.org/wiki/Farkle) | Previous turn total plus new points, if they score | Nothing |
+| [Cut-throat](https://abitdicey.blogspot.com/2012/02/mississippi-marbles.html?m=1) | Leftover dice and previous points | The points, only if the steal succeeds |
+| [High-stakes bonus](https://dicegamedepot.com/farkle-rules/) | Extra 1,000 for scoring on the first leftover throw | Nothing |
+| [Threshold pass](https://dice.pixelcards.ca/) | Leftovers and total, only after a turn over 1,000 | Not stated |
+| [Take from a bust](https://en.wikipedia.org/wiki/Farkle) | A busted player’s turn total | Already lost |
+
+Names are inconsistent: [one source](https://abitdicey.blogspot.com/2012/02/mississippi-marbles.html?m=1) uses another name for riding, letting the next player build on the dice without taking the earlier points. Label options by effect, not by nickname.
+
+Out of scope: Cosmic Wimpout uses [five special cubes](https://en.wikipedia.org/wiki/Cosmic_Wimpout), and boxed Greed uses [lettered dice](https://www.geekyhobbies.com/greed-rules/).
+
+Mississippi Marbles sources disagree. A [listing](https://boardgamegeek.com/boardgame/16008/mississippi-marbles) gives 700 to open and 11,000 to win. One [player’s rules](http://mississippimarbles.blogspot.com/2015/06/game-rules.html) need exactly 15,000 and score six of a kind as 5,000; [another](https://abitdicey.blogspot.com/2012/02/mississippi-marbles.html?m=1) says 6,000.

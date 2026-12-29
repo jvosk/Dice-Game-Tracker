@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #14231f;
+  color: #f3f1e7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The safe-area insets keep content clear of the camera hole and gesture bar. */
+main {
+  min-height: 100dvh;
+  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+}
+
+h1 {
+  margin: 0 0 24px;
+  font-size: 28px;
+}
+
+dl {
+  margin: 0;
+}
+
+dt {
+  color: #a9bdb5;
+  font-size: 16px;
+}
+
+dd {
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
