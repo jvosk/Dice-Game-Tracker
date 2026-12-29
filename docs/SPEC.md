@@ -159,7 +159,7 @@ Plot banked score by turn number, one solid line per player, with busts as an op
 | Tiebreak turns | Tied players only: their lines extend past the last turn. Each point is the game-end score plus that turn’s total, not a running sum. Banks are solid; a bust is a dashed stub from the last point. Example from 11,700: banks of 700 and 1,450 plot at 12,400 and 13,150, then a bust on 850 draws a stub to 12,550. Tiebreak points never drop back, even when stolen. |
 | Four 2s wipe | Solid drop to zero with a distinct marker |
 | Bank over an exact target | Faded dashed stub sized to the whole turn total, ending in an open triangle; solid line stays flat. Hidden with busts |
-| Gifted points | Dotted line straight up from the receiver’s latest turn, ending in a square |
+| Gifted points | Dotted line up from the receiver’s latest turn to a square halfway to their next one. Several gifts in one gap are spread evenly |
 | Target | Horizontal reference line |
 
 - A “Show busts” switch defaults to on.

@@ -50,7 +50,8 @@ export function Plot(props: PlotProps) {
   const showTarget = !compact || reached >= target * 0.75;
   const highest = Math.max(reached, showTarget ? target : Math.min(target, 1_000));
   const ceiling = highest * 1.04;
-  const rounds = Math.max(lastRound, 4);
+  // A gift after the last turn sits a little past it.
+  const rounds = Math.max(lastRound, 4, ...lines.flatMap((l) => l.points.map((p) => p.at)));
   const x = (r: number) => left + (r / rounds) * (right - left);
   const y = (score: number) => bottom - (score / ceiling) * (bottom - top);
   const size = Math.min(4, Math.max(2.5, (x(1) - x(0)) * 0.35));
@@ -150,9 +151,9 @@ function PlayerLine({ line, x, y, size, compact, showBusts, faded }: LineProps) 
   const gifts = [];
   const stubs = [];
   const marks = [];
-  for (const [i, { round, turn, gift, solid, stub }] of line.points.entries()) {
+  for (const [i, { at: position, turn, gift, solid, stub }] of line.points.entries()) {
     const from = last;
-    const at = x(round);
+    const at = x(position);
     if (solid !== null) last = { x: at, y: y(solid) };
     if (gift !== null) {
       paths.push([last]);

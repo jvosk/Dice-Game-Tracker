@@ -128,20 +128,30 @@ describe('Welfare', () => {
     expect(lastAction(pick.add({ type: 'bank', to: 'b' }).log)).toBe('A went over: B gets 500');
   });
 
-  it('is charted on the receiver’s latest turn, and as a stub for the scorer', () => {
+  it('is charted halfway to the receiver’s next turn, and as a stub for the scorer', () => {
     const game = exact(1_000).press('6 bank 1 bank 0 bank 5 bank');
     const points = (id: string) =>
       chartLines(game.state)
         .find((l) => l.playerId === id)!
-        .points.map((p) => [p.round, p.gift, p.solid, p.stub]);
+        .points.map((p) => [p.at, p.gift, p.solid, p.stub]);
     expect(points('a')).toEqual([
       [1, null, 600, null],
       [2, null, 600, 1_100],
     ]);
     expect(points('c')).toEqual([
       [1, null, 100, null],
-      [1, 500, 600, null],
+      [1.5, 500, 600, null],
     ]);
+    game.press('bust 0 bank');
+    expect(points('c').at(-1)).toEqual([2, null, 700, null]);
+  });
+
+  it('spreads several gifts between the same two turns', () => {
+    const game = exact(2_000, {}, ['a', 'b', 'c']).press('6 6 6 bank 6 6 6 bank 0 bank 3 bank 3 bank');
+    const c = chartLines(game.state).find((l) => l.playerId === 'c')!;
+    expect(c.points.map((p) => p.gift)).toEqual([null, 300, 300]);
+    expect(c.points[1]!.at).toBeCloseTo(4 / 3);
+    expect(c.points[2]!.at).toBeCloseTo(5 / 3);
   });
 });
 
