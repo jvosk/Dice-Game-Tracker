@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { dice, hint, lastAction, meldLabels, nameOf, points, stillNeeds } from './describe';
 import { Keypad } from './Keypad';
 import { colourOf, Plot } from './Plot';
-import { chartLines, type EventLog, type GameState, type Request } from './rules';
+import { chartLines, isExact, overshoot, type EventLog, type GameState, type Request } from './rules';
 
 export interface ScreenProps {
   log: EventLog;
@@ -60,6 +60,7 @@ function Turn({ state }: { state: GameState }) {
   const { turn, pool } = state;
   const taken = turn.stolen ?? pool;
   const note = hint(state);
+  const ride = state.settings.leftoverDice === 'ride';
   return (
     <section class="turn" data-testid="turn">
       <div class="totals">
@@ -74,7 +75,7 @@ function Turn({ state }: { state: GameState }) {
       <p class="melds" data-testid="melds">
         {taken && (
           <span class="pool">
-            {turn.stolen ? 'Stolen' : 'Can steal'} {points(taken.points)} from{' '}
+            {turn.stolen ? (ride ? 'Riding' : 'Stolen') : ride ? 'Can ride' : 'Can steal'} {points(taken.points)} from{' '}
             {nameOf(state, taken.playerId)}
             {!turn.stolen && `, ${dice(taken.diceLeft)}`}
           </span>
@@ -83,15 +84,16 @@ function Turn({ state }: { state: GameState }) {
           <span key={i}>{label}</span>
         ))}
       </p>
-      <p class={turn.fourTwos ? 'hint alarm' : 'hint'} data-testid="hint">
+      <p class={turn.fourTwos || overshoot(state) ? 'hint alarm' : 'hint'} data-testid="hint">
         {note}
       </p>
     </section>
   );
 }
 
-function standingsTitle({ phase, settings }: GameState): string {
-  switch (phase) {
+function standingsTitle(state: GameState): string {
+  const target = points(state.settings.target);
+  switch (state.phase) {
     case 'finalRound':
       return 'Final round: one last turn each';
     case 'lastSteal':
@@ -99,7 +101,7 @@ function standingsTitle({ phase, settings }: GameState): string {
     case 'tiebreak':
       return 'Tied players';
     default:
-      return `Standings, ${points(settings.target)} to win`;
+      return isExact(state) ? `Exactly ${target} to win` : `Standings, ${target} to win`;
   }
 }
 

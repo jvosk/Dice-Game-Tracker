@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { dice, points } from './describe';
+import { useState } from 'preact/hooks';
+import { dice, nameOf, points } from './describe';
 import {
+  overshoot,
   refusal,
   undoTarget,
   type EventLog,
@@ -19,6 +21,10 @@ interface Props {
 
 export function Keypad({ state, log, onPress, onUndo }: Props) {
   const { settings, turn, pool, phase } = state;
+  const leftovers = settings.leftoverDice;
+  const gift = overshoot(state);
+  // Tied to this press, so any other change to the game closes the list.
+  const [pickingAt, setPickingAt] = useState<number | null>(null);
   const choosing = phase === 'lastSteal' && turn.last === null;
 
   const key = (request: Request, label: ComponentChildren, detail = '', style = '') => (
@@ -37,14 +43,31 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
   const triple = (face: Face) =>
     meld({ kind: 'triple', face }, String(face).repeat(3), points(settings.triples[face]));
 
+  if (gift?.choose && pickingAt === log.length) {
+    return (
+      <section class="keypad picker" aria-label="Who gets the points">
+        <h2>Tied for lowest. Who gets {points(gift.each)}?</h2>
+        {gift.to.map((id) => (
+          <button key={id} type="button" onClick={() => onPress({ type: 'bank', to: id })}>
+            <span class="name">{nameOf(state, id)}</span>
+            {gift.wins && <small>and wins</small>}
+          </button>
+        ))}
+        <button type="button" class="cancel" onClick={() => setPickingAt(null)}>
+          Cancel
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section class="keypad" aria-label="Scoring">
       {meld({ kind: 'single', face: 1 }, '1', points(settings.single1))}
       {meld({ kind: 'single', face: 5 }, '5', points(settings.single5))}
-      {turn.last === null
+      {turn.last === null && leftovers !== 'none'
         ? key(
             { type: 'steal' },
-            'Steal',
+            leftovers === 'ride' ? 'Ride' : 'Steal',
             pool ? `${points(pool.points)}, ${dice(pool.diceLeft)}` : '',
             'steal',
           )
@@ -68,7 +91,19 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
       {choosing
         ? key({ type: 'pass' }, 'Pass', '', 'bust')
         : key({ type: 'bust' }, 'Bust', '', 'bust')}
-      {key({ type: 'bank' }, 'Bank', turn.total ? points(turn.total) : '', 'bank')}
+      {gift ? (
+        <button
+          type="button"
+          class="over"
+          disabled={refusal(state, gift.choose ? { type: 'bank', to: gift.to[0]! } : { type: 'bank' }) !== null}
+          onClick={() => (gift.choose ? setPickingAt(log.length) : onPress({ type: 'bank' }))}
+        >
+          Bank
+          <small>over by {points(gift.over)}</small>
+        </button>
+      ) : (
+        key({ type: 'bank' }, 'Bank', turn.total ? points(turn.total) : '', 'bank')
+      )}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ChartScreen } from './ChartScreen';
 import { GameScreen } from './GameScreen';
 import { addRequest, addUndo, startLog } from './log';
-import { mississippiMarbles, replay, sameRules, type EventLog, type Request } from './rules';
+import { mississippiMarbles, replay, type EventLog, type Request, type Settings } from './rules';
 import { ResultScreen } from './ResultScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SetupScreen } from './SetupScreen';
@@ -54,23 +54,24 @@ export function App() {
     saveDraft(store, null);
     setSettingUp(false);
   };
-  const start = (names: string[], target: number) => {
-    update(startLog(names, target, Date.now(), rules));
+  const start = (names: string[], target: number, chosen: Settings) => {
+    update(startLog(names, target, Date.now(), chosen));
     setView('game');
     closeSetup();
   };
 
   if (!log || !state || settingUp) {
-    const initial = loadDraft(store) ?? {
+    const initial = {
+      rules,
       names: state?.players.map((p) => p.name) ?? ['', ''],
       target: String(rules.target),
+      ...loadDraft(store),
     };
     return (
       <SetupScreen
         initial={initial}
         onChange={(draft) => saveDraft(store, draft)}
         unreadable={!log && loaded.status === 'unreadable'}
-        houseRules={!sameRules(rules, mississippiMarbles)}
         inProgress={!!state && state.phase !== 'over'}
         onStart={start}
         onCancel={state ? closeSetup : null}

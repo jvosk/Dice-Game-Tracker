@@ -1,4 +1,5 @@
 import { diceNeeded } from './melds';
+import { overshoot } from './overshoot';
 import type { Action, GameState, Request } from './types';
 
 export const MAX_PLAYERS = 10;
@@ -23,7 +24,9 @@ export function refusal(state: GameState, request: Request): string | null {
   }
 }
 
-function pressRefusal({ phase, turn, pool, tiebreak }: GameState, action: Action): string | null {
+function pressRefusal(state: GameState, action: Action): string | null {
+  const { phase, turn, pool, tiebreak, settings } = state;
+  const riding = settings.leftoverDice === 'ride';
   if (phase === 'over') return 'The game is over';
   if (turn.fourTwos) return action.type === 'bust' ? null : 'Four 2s: press Bust or Undo';
 
@@ -33,14 +36,17 @@ function pressRefusal({ phase, turn, pool, tiebreak }: GameState, action: Action
 
   switch (action.type) {
     case 'steal':
-      if (turn.last !== null) return 'Steal comes before the first meld';
-      return pool ? null : 'Nothing to steal';
+      if (turn.last !== null) return `${riding ? 'Ride' : 'Steal'} comes before the first meld`;
+      return pool ? null : `Nothing to ${riding ? 'ride' : 'steal'}`;
     case 'next':
       return turn.last === 'meld' ? null : 'Key a meld first';
-    case 'bank':
+    case 'bank': {
       if (turn.last !== 'meld') return 'Key a meld first, or press Bust';
       if (tiebreak && turn.total <= tiebreak.highScore) return 'Beat the high score to bank';
-      return null;
+      const gift = overshoot(state);
+      if (gift?.choose) return gift.to.includes(action.to!) ? null : 'Pick who gets the points';
+      return action.to === undefined ? null : 'There is no one to pick';
+    }
     case 'bust':
       return null;
     case 'meld':

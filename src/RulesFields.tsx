@@ -1,0 +1,222 @@
+import { useState } from 'preact/hooks';
+import { choiceLabels, settingLabels } from './describe';
+import { exactWelfare, mississippiMarbles, sameRules, type Face, type Settings } from './rules';
+
+interface Props {
+  settings: Settings;
+  onChange: (changes: Partial<Settings>) => void;
+}
+
+/** Every rule that can be edited, for the setup screen and for a game in progress. */
+export function RulesFields({ settings, onChange: change }: Props) {
+  const number = (key: NumberKey, min = 0) => (
+    <NumberField
+      label={settingLabels[key]}
+      value={settings[key]}
+      min={min}
+      onCommit={(value) => change({ [key]: value })}
+    />
+  );
+  const toggle = (key: ToggleKey) => (
+    <label class="switch">
+      <span>{settingLabels[key]}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings[key]}
+        onChange={(event) => change({ [key]: event.currentTarget.checked })}
+      />
+    </label>
+  );
+  const choice = <K extends keyof typeof choiceLabels>(key: K) => (
+    <Choice<string>
+      label={settingLabels[key]}
+      value={settings[key]}
+      options={choiceLabels[key]}
+      onChange={(value) => change({ [key]: value })}
+    />
+  );
+  const standard =
+    settings.target === mississippiMarbles.target && sameRules(settings, mississippiMarbles);
+  const exact = (Object.keys(exactWelfare) as (keyof typeof exactWelfare)[]).every(
+    (key) => settings[key] === exactWelfare[key],
+  );
+
+  return (
+    <>
+      <section>
+        <h2>Presets</h2>
+        <button
+          type="button"
+          class="wide"
+          disabled={standard}
+          onClick={() => change(mississippiMarbles)}
+        >
+          Use standard rules
+        </button>
+        <button type="button" class="wide" disabled={exact} onClick={() => change(exactWelfare)}>
+          Use Exact target + Welfare
+        </button>
+        <p class="note">Exact target + Welfare keeps your dice points and four 2s rule.</p>
+      </section>
+      <section>
+        <h2>Winning and opening</h2>
+        {number('target', 1)}
+        {number('openingScore')}
+        {choice('ending')}
+        {settings.ending === 'exact' && (
+          <p class="note">
+            The first to bank exactly the target wins at once. Points from a bank that goes over go
+            to the lowest player, unless that takes them over too.
+          </p>
+        )}
+        {choice('tiebreak')}
+        <p class="note">{tieNotes[settings.ending][settings.tiebreak]}</p>
+      </section>
+      <section>
+        <h2>Leftover dice</h2>
+        {choice('leftoverDice')}
+        <p class="note">{leftoverNotes[settings.leftoverDice]}</p>
+        {settings.leftoverDice === 'steal' && toggle('stealOpeningTurns')}
+        {settings.leftoverDice === 'steal' && number('mercyTurns')}
+      </section>
+      <section>
+        <h2>Four 2s</h2>
+        {toggle('fourTwosWipe')}
+        {settings.fourTwosWipe && toggle('reopenAfterWipe')}
+      </section>
+      <section>
+        <h2>Points</h2>
+        {number('single1')}
+        {number('single5')}
+        {([1, 2, 3, 4, 5, 6] as Face[]).map((face) => (
+          <NumberField
+            key={face}
+            label={`Three ${face}s`}
+            value={settings.triples[face]}
+            min={0}
+            onCommit={(value) => change({ triples: { ...settings.triples, [face]: value } })}
+          />
+        ))}
+        <Choice
+          label={settingLabels.ofAKind}
+          value={settings.ofAKind}
+          options={{ doubling: 'Double each die', linear: 'Add the triple', fixed: 'Fixed values' }}
+          onChange={(ofAKind) => change({ ofAKind })}
+        />
+        {settings.ofAKind === 'fixed' &&
+          ['Four of a kind', 'Five of a kind', 'Six of a kind'].map((label, i) => (
+            <NumberField
+              key={label}
+              label={label}
+              value={settings.fixedOfAKind[i]!}
+              min={0}
+              onCommit={(value) => {
+                const [four, five, six] = settings.fixedOfAKind.with(i, value);
+                change({ fixedOfAKind: [four!, five!, six!] });
+              }}
+            />
+          ))}
+        {number('straight')}
+        {number('threePairs')}
+      </section>
+    </>
+  );
+}
+
+const tieNotes = {
+  finalRound: {
+    cutThroat: 'A tie for highest is played off.',
+    casual: 'A tie for highest shares the win.',
+  },
+  exact: {
+    cutThroat: 'If players tie for lowest, whoever went over picks who gets the points.',
+    casual: 'If players tie for lowest, they split the points, rounded down to the nearest 50.',
+  },
+};
+
+const leftoverNotes = {
+  none: 'Every turn starts with six dice.',
+  ride: 'The next player can add to the points and throw the dice left. Both players keep their points.',
+  steal: 'The next player can take the points and throw the dice left.',
+};
+
+type KeysOf<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
+type NumberKey = KeysOf<number>;
+type ToggleKey = KeysOf<boolean>;
+
+interface TextFieldProps {
+  label: string;
+  value: string;
+  numeric?: boolean;
+  /** Called with new text when the player finishes typing. Ignoring it puts the old value back. */
+  onCommit: (text: string) => void;
+}
+
+export function TextField({ label, value, numeric = false, onCommit }: TextFieldProps) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      aria-label={label}
+      value={typed ?? value}
+      inputMode={numeric ? 'numeric' : 'text'}
+      maxLength={numeric ? 7 : 20}
+      autocomplete="off"
+      autocapitalize="words"
+      enterkeyhint="done"
+      onInput={(event) => setTyped(event.currentTarget.value)}
+      onChange={(event) => {
+        const text = event.currentTarget.value.trim();
+        if (text !== value) onCommit(text);
+        setTyped(null);
+      }}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+    />
+  );
+}
+
+interface NumberFieldProps {
+  label: string;
+  value: number;
+  min: number;
+  onCommit: (value: number) => void;
+}
+
+function NumberField({ label, value, min, onCommit }: NumberFieldProps) {
+  return (
+    <label class="row">
+      <span>{label}</span>
+      <TextField
+        label={label}
+        value={String(value)}
+        numeric
+        onCommit={(text) => {
+          const next = Number(text);
+          if (/^\d{1,7}$/.test(text) && next >= min && next !== value) onCommit(next);
+        }}
+      />
+    </label>
+  );
+}
+
+interface ChoiceProps<T extends string> {
+  label: string;
+  value: T;
+  options: Record<T, string>;
+  onChange: (value: T) => void;
+}
+
+function Choice<T extends string>({ label, value, options, onChange }: ChoiceProps<T>) {
+  return (
+    <label class="row">
+      <span>{label}</span>
+      <select value={value} onChange={(event) => onChange(event.currentTarget.value as T)}>
+        {(Object.keys(options) as T[]).map((option) => (
+          <option key={option} value={option}>
+            {options[option]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

@@ -13,7 +13,7 @@ Build a tap-as-you-keep tracker for Mississippi Marbles as a single-page web app
 
 ## Recommended ruleset groups
 
-Mississippi Marbles is the only preset in the MVP. The MVP scope lists what can be edited.
+Mississippi Marbles is the standard preset. Exact target + Welfare is the other one built so far. The MVP scope lists what can be edited.
 
 | Setting | Mississippi Marbles default |
 | --- | --- |
@@ -27,13 +27,16 @@ Mississippi Marbles is the only preset in the MVP. The MVP scope lists what can 
 | Straight, three pairs | 2,000, 1,500; single pairs never score |
 | Four 2s | Score wiped to zero in regular play; elimination in a tiebreak (can be switched off) |
 | Open again after a wipe | Required (editable) |
-| Leftover dice | Steal |
+| Ending | Final round (or Exact + Welfare) |
+| Leftover dice | Steal (or None, or Ride) |
 | Steal an opening turn | No (editable) |
 | Mercy rule | After 3 turns (editable) |
-| Tiebreak | Cut-throat (default) or casual shared win |
+| Ties | Cut-throat (default) or casual. Decides ties for highest, and ties for lowest under Exact + Welfare |
 | Three-bust penalty | Off |
 
-Presets for later:
+The Exact target + Welfare preset sets exactly 10,000 to win, 500 to open and leftover dice to None. It keeps the table’s dice values and four 2s rule.
+
+Presets for later (Exact / Welfare is built):
 
 | Setting | Quick | Standard | High Stakes | Exact / Welfare |
 | --- | --- | --- | --- | --- |
@@ -49,7 +52,8 @@ Presets for later:
 - Four 2s: when the wipe is on, clear the score (regular play) or eliminate the player (tiebreak).
 - Steals: a banked steal removes the previous player’s turn points; a bust leaves them.
 - Final round: starts once a winning score is banked and survives the next player’s choice. Each other player then gets one turn, and the last bank can still be stolen.
-- Winner: with a final-round ending, the highest score after it; a tie for highest goes to the tiebreak setting (cut-throat plays off, casual shares the win). Under the later First exact ending, the first to bank exactly the target wins, with no tiebreak.
+- Winner: with a final-round ending, the highest score after it; a tie for highest goes to the tiebreak setting (cut-throat plays off, casual shares the win). Under the Exact + Welfare ending, the first to land exactly on the target wins at once, with no final round or tiebreak.
+- Welfare: a bank that goes over the target leaves the scorer’s total alone and gives the turn’s points to the lowest player.
 
 ### What the players police
 
@@ -66,6 +70,14 @@ The tracker is tap-as-you-keep only: each meld is keyed as it is set aside, and 
 2. To steal, press Steal (`+`) first. To start fresh, key the first meld.
 3. Key each meld. Next (`+`) between throws is optional.
 4. Press Bank or Bust. The app updates scores and moves to the next player. If the last final-round turn is banked, the next player can press Steal (+) and play on, or Pass. Until Steal is pressed, the Bust button reads Pass. A pass ends the game and is logged as a pass, not a bust.
+
+### Leftover dice
+
+The third button of the top row depends on the setting. Under Steal or Ride it reads Steal or Ride until the turn’s first press, then Next. Under None it is always Next, greyed out when it can’t be pressed.
+
+### Going over an exact target
+
+As soon as a turn’s total would go over, a warning says by how much and who gets the points, and the Bank button turns amber with the same amount. Bank still works in one tap; if the scorer has to pick between tied players, it opens a list of their names first, with Cancel. Undo reverses the bank and the gift together.
 
 ### Four 2s
 
@@ -96,7 +108,7 @@ Game rules are still left to the players, with two exceptions: in a tiebreak, Ba
 | Header | Player, banked score, points to open or to win |
 | Turn | Turn total, dice left, melds keyed, pool being stolen |
 | Standings | All scores, who is on the board, final round status. Two columns from six players |
-| Live chart | Each player’s line, in the colour beside their name in the standings. No busts or steals. It zooms to the highest score so far, and shows the target line once someone is three quarters of the way there; tap it for the full chart |
+| Live chart | Each player’s line, in the colour beside their name in the standings. No busts or steals; gifted points are dotted. It zooms to the highest score so far, and shows the target line once someone is three quarters of the way there; tap it for the full chart |
 | Last action | The most recent event, so a wrong key is easy to spot |
 | Hints | Hot dice, mercy steal available, opening turn (can’t be stolen) |
 
@@ -146,6 +158,8 @@ Plot banked score by turn number, one solid line per player, with busts as an op
 | Banked steal | Diamond marker on the gain |
 | Tiebreak turns | Tied players only: their lines extend past the last turn. Each point is the game-end score plus that turn’s total, not a running sum. Banks are solid; a bust is a dashed stub from the last point. Example from 11,700: banks of 700 and 1,450 plot at 12,400 and 13,150, then a bust on 850 draws a stub to 12,550. Tiebreak points never drop back, even when stolen. |
 | Four 2s wipe | Solid drop to zero with a distinct marker |
+| Bank over an exact target | Faded dashed stub sized to the whole turn total, ending in an open triangle; solid line stays flat. Hidden with busts |
+| Gifted points | Dotted line straight up from the receiver’s latest turn, ending in a square |
 | Target | Horizontal reference line |
 
 - A “Show busts” switch defaults to on.
@@ -178,10 +192,10 @@ The MVP is a static, offline-capable web page with no server or accounts.
 
 | Area | In the MVP | Later |
 | --- | --- | --- |
-| Setup | Names, order, target | Saved groups |
-| Presets | Mississippi Marbles; editable target, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes, Exact / Welfare; Off and Ride leftover dice; other endings |
+| Setup | Names, order, target, and a Game settings screen with every rule | Saved groups |
+| Presets | Mississippi Marbles, Exact target + Welfare; editable target, ending, leftover dice, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes; other endings |
 | Input | Meld keys on screen and numpad, `+`, Undo, refusal of impossible input | Shorthand totals toggle |
-| Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty, exact and overshoot, rarer melds |
+| Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty, rarer melds |
 | Screen | Player, turn total, dice left, standings, last action, tiebreak |  |
 | Game editing | Rename, add, remove | Manual score edits (TBD) |
 | Stats | Score chart with busts | Luck and decision analysis, timing inference |
@@ -288,7 +302,21 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Late joiner | Starts at zero, must open, joins at the end of the order; not allowed once the final round starts |
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |
 | Penalty below zero (later) | Not allowed (advanced toggle) |
-| Overshoot with tied lowest (Exact preset, later) | Each receives the total; or scorer picks, or split |
+| Exact ending | The first to bank exactly the target wins at once, with no final round or tiebreak |
+| Bank over an exact target (Welfare) | The scorer’s total stays put. The lowest player gets the whole turn total |
+| Welfare, tie for lowest | Cut-throat: the scorer picks one player, who gets the full points. Casual: split evenly, each share rounded down to the nearest 50 |
+| Welfare, scorer is lowest or tied for lowest | Nobody gets the points |
+| Welfare gift lands exactly on the target | That player wins at once. If a split puts several there, they share the win |
+| Welfare gift would go over the target | Nobody gets the points. In a split, this is judged on each share |
+| Welfare gift to a player who hasn’t opened | They get the points and count as opened |
+| After a bank that goes over | Nothing to steal or ride |
+| Banked steal that goes over | If anyone can get the Welfare points, they do, and the player stolen from gets nothing. If nobody can, the steal fails like a bust and that player keeps the turn. The lowest player is found with the stolen points already taken away |
+| Leftover dice | None, Ride or Steal |
+| Riding | The rider starts from the last bank’s points and dice left. Banked: both players keep their points. Bust: the rider gets nothing |
+| Riding an opening turn | Allowed, since its owner loses nothing |
+| Riding and the final round | A winning bank starts the final round at once, and the last turn can’t be ridden |
+| Ending changed during the final round | The final round carries on |
+| Games saved before these settings | Play on with a final round and stealing |
 
 # Reference: how the family varies
 

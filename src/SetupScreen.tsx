@@ -1,32 +1,37 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MAX_PLAYERS } from './rules';
+import { summary } from './describe';
+import { MAX_PLAYERS, type Settings } from './rules';
+import { RulesFields } from './RulesFields';
 import type { SetupDraft } from './storage';
 
 interface Props {
   /** Read once, when the screen opens. */
-  initial: SetupDraft;
+  initial: Required<SetupDraft>;
   onChange: (draft: SetupDraft) => void;
   unreadable: boolean;
-  /** The other rules differ from the standard ones, and will carry over. */
-  houseRules: boolean;
   inProgress: boolean;
-  onStart: (names: string[], target: number) => void;
+  onStart: (names: string[], target: number, rules: Settings) => void;
   onCancel: (() => void) | null;
 }
 
 export function SetupScreen(props: Props) {
-  const { initial, onChange, unreadable, houseRules, inProgress, onStart, onCancel } = props;
+  const { initial, onChange, unreadable, inProgress, onStart, onCancel } = props;
   // Each row keeps its own id, so an input follows its name when rows move.
   const [rows, setRows] = useState(() => initial.names.map((name, id) => ({ id, name })));
   const [targetText, setTargetText] = useState(initial.target);
+  const [rules, setRules] = useState(initial.rules);
+  const [editingRules, setEditingRules] = useState(false);
 
   // Saved on every change, because a phone may discard the page without warning.
   // A plain effect would wait for the next frame, which may never come.
   const opened = useRef(false);
   useLayoutEffect(() => {
-    if (opened.current) onChange({ names: rows.map((row) => row.name), target: targetText });
+    if (opened.current) onChange({ names: rows.map((row) => row.name), target: targetText, rules });
     opened.current = true;
-  }, [rows, targetText]);
+  }, [rows, targetText, rules]);
+
+  // Each screen opens at its top, wherever the other was scrolled to.
+  useLayoutEffect(() => window.scrollTo(0, 0), [editingRules]);
 
   const players = rows.map((row) => row.name.trim()).filter(Boolean);
   const targetValue = /^\d{1,7}$/.test(targetText) ? Number(targetText) : 0;
@@ -49,6 +54,31 @@ export function SetupScreen(props: Props) {
   const moveUp = (index: number) =>
     setRows((all) => all.with(index - 1, all[index]!).with(index, all[index - 1]!));
 
+  const changeRules = ({ target, ...changes }: Partial<Settings>) => {
+    if (target !== undefined) setTargetText(String(target));
+    setRules((all) => ({ ...all, ...changes }));
+  };
+
+  if (editingRules) {
+    return (
+      <main class="settings">
+        <div class="title">
+          <h1>Game settings</h1>
+          <button type="button" onClick={() => setEditingRules(false)}>
+            Back
+          </button>
+        </div>
+        <RulesFields
+          settings={{ ...rules, target: targetValue || rules.target }}
+          onChange={changeRules}
+        />
+        <button type="button" class="wide" onClick={() => setEditingRules(false)}>
+          Back to players
+        </button>
+      </main>
+    );
+  }
+
   return (
     <main class="setup">
       <h1>{inProgress ? 'New game' : 'Mississippi Marbles'}</h1>
@@ -60,7 +90,7 @@ export function SetupScreen(props: Props) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!problem) onStart(players, targetValue);
+          if (!problem) onStart(players, targetValue, rules);
         }}
       >
         <h2>Players, in seat order</h2>
@@ -110,9 +140,13 @@ export function SetupScreen(props: Props) {
           />
         </label>
 
-        {houseRules && (
-          <p>Your other rule changes carry over. Edit them under Settings in the game.</p>
-        )}
+        <section>
+          <h2>Rules</h2>
+          <p data-testid="rules">{summary(rules)}</p>
+          <button type="button" class="wide" onClick={() => setEditingRules(true)}>
+            Game settings
+          </button>
+        </section>
 
         <footer>
           <p>{problem ?? (inProgress ? 'Starting ends the game in progress.' : '')}</p>

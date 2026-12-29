@@ -1,5 +1,11 @@
 import type { Settings } from './types';
 
+/** Settings that games saved before they existed don't have, with what those games played by. */
+const addedLater = { ending: 'finalRound', leftoverDice: 'steal' } as const;
+
+/** Settings from a saved game, with any that it is too old to have filled in. */
+export const complete = (saved: Settings): Settings => ({ ...addedLater, ...saved });
+
 export const mississippiMarbles: Settings = {
   target: 11_000,
   openingScore: 700,
@@ -15,7 +21,16 @@ export const mississippiMarbles: Settings = {
   mercyTurns: 3,
   stealOpeningTurns: false,
   tiebreak: 'cutThroat',
+  ...addedLater,
 };
+
+/** What the Exact target + Welfare preset changes. Dice scoring stays as it is. */
+export const exactWelfare = {
+  target: 10_000,
+  openingScore: 500,
+  ending: 'exact',
+  leftoverDice: 'none',
+} as const satisfies Partial<Settings>;
 
 /** True if two sets of rules differ at most in the target, which setup asks for. */
 export function sameRules(a: Settings, b: Settings): boolean {

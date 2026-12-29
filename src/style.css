@@ -10,6 +10,7 @@
   --gold: #f2c14e;
   --bank: #257a4c;
   --bust: #a8443a;
+  --over: #8a5a14;
 }
 
 * {
@@ -95,6 +96,10 @@ button:disabled {
   background: var(--bust);
 }
 
+.over:enabled {
+  background: var(--over);
+}
+
 .steal:enabled {
   background: var(--gold);
   color: #14231f;
@@ -123,6 +128,7 @@ button:disabled {
 .setup form,
 .setup ol,
 .setup label,
+.setup section,
 .setup footer {
   display: flex;
   flex-direction: column;
@@ -133,7 +139,8 @@ button:disabled {
   flex: 1;
 }
 
-.setup label {
+.setup label,
+.setup section {
   margin-top: 16px;
 }
 
@@ -258,7 +265,10 @@ select {
 }
 
 .hint {
+  overflow: hidden;
   height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-top: 4px;
   color: var(--gold);
   font-size: 15px;
@@ -339,6 +349,27 @@ select {
   min-height: 0;
 }
 
+/* Who gets the points, in the space the keys take. */
+.picker {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 24px;
+  grid-auto-rows: 1fr;
+  height: calc(5 * clamp(46px, 6.8dvh, 64px) + 28px);
+}
+
+.picker h2,
+.picker .cancel {
+  grid-column: 1 / -1;
+}
+
+.picker button {
+  padding: 0 6px;
+}
+
+.picker .name {
+  display: block;
+}
+
 /* Chart and settings */
 
 .title {
@@ -371,8 +402,8 @@ select {
 }
 
 .row select {
-  flex: 0 0 176px;
-  width: 176px;
+  flex: 0 0 196px;
+  width: 196px;
 }
 
 .switch input {
@@ -506,6 +537,13 @@ select {
   stroke-width: 2;
 }
 
+/* Round dots, unlike the dashes of points that were lost. */
+.plot .gift {
+  stroke-dasharray: 0 5;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
 .plot .faded {
   opacity: 0.2;
 }
@@ -531,6 +569,7 @@ select {
 
 .marks {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   color: var(--muted);
   font-size: 13px;

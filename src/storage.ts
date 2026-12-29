@@ -1,4 +1,4 @@
-import { replay, type EventLog } from './rules';
+import { complete, replay, type EventLog, type Settings } from './rules';
 
 /**
  * Each game's event log has its own key, named by when it started, so a new
@@ -44,6 +44,8 @@ export function saveGame(store: () => Store, log: EventLog): boolean {
 export interface SetupDraft {
   names: string[];
   target: string;
+  /** The other rules. Missing from drafts saved by older versions. */
+  rules?: Settings;
 }
 
 /**
@@ -52,13 +54,14 @@ export interface SetupDraft {
  */
 export function loadDraft(store: () => Store): SetupDraft | null {
   try {
-    const { names, target } = JSON.parse(store().getItem(DRAFT) ?? 'null');
+    const { names, target, rules } = JSON.parse(store().getItem(DRAFT) ?? 'null');
     const valid =
       Array.isArray(names) &&
       names.length >= 2 &&
       names.every((name) => typeof name === 'string') &&
       typeof target === 'string';
-    return valid ? { names, target } : null;
+    if (!valid) return null;
+    return rules ? { names, target, rules: complete(rules) } : { names, target };
   } catch {
     return null;
   }
