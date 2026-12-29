@@ -126,12 +126,15 @@ export function RulesFields({ settings, onChange: change }: Props) {
   );
 }
 
-function targetNote({ targetMode, finalRound }: Settings): string {
+function targetNote({ targetMode, finalRound, leftoverDice }: Settings): string {
   if (targetMode === 'exact') {
     return 'The first to bank exactly the target wins at once. Points from a bank that goes over go to the lowest player, unless that takes them over too.';
   }
-  return finalRound
-    ? 'Once someone reaches the target, everyone else gets one last turn. The highest score wins.'
+  if (finalRound) {
+    return 'Once someone reaches the target, everyone else gets one last turn. The highest score wins.';
+  }
+  return leftoverDice === 'steal'
+    ? 'The first to bank the target or more wins, unless the next player steals that bank.'
     : 'The first to bank the target or more wins at once.';
 }
 

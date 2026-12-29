@@ -22,7 +22,7 @@ export interface Settings {
   tiebreak: 'cutThroat' | 'casual';
   /** 'exact': the first to land on the target wins, and points that go over go to the lowest. */
   targetMode: 'threshold' | 'exact';
-  /** Off: the first to reach the target wins at once. An exact target never has a final round. */
+  /** Off: the first to reach the target wins, once their bank can't be stolen. An exact target never has a final round. */
   finalRound: boolean;
   /** What the next player may do with a bank's points and dice. Riding costs its owner nothing. */
   leftoverDice: 'none' | 'ride' | 'steal';
@@ -72,7 +72,7 @@ export type EventLog = readonly GameEvent[];
 export type Phase =
   | 'play'
   | 'finalRound'
-  /** The last final-round turn was banked: the next player steals or passes. */
+  /** The bank just made decides the game unless it is stolen: the next player steals or passes. */
   | 'lastSteal'
   | 'tiebreak'
   | 'over';
@@ -164,6 +164,8 @@ export interface GameState {
   /** In the final round, who has yet to finish their last turn, in order. */
   lastTurnsDue: readonly PlayerId[];
   tiebreak: TiebreakState | null;
+  /** With no final round, who wins unless the current player steals their bank. */
+  winningUnlessStolen: PlayerId | null;
   /** Empty until the game is over; several under a casual tie. */
   winnerIds: readonly PlayerId[];
 }

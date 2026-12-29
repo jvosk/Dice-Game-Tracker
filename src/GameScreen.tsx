@@ -97,7 +97,9 @@ function standingsTitle(state: GameState): string {
     case 'finalRound':
       return 'Final round: one last turn each';
     case 'lastSteal':
-      return 'Final round: last chance to steal';
+      return state.winningUnlessStolen
+        ? `Steal, or ${nameOf(state, state.winningUnlessStolen)} wins`
+        : 'Final round: last chance to steal';
     case 'tiebreak':
       return 'Tied players';
     default:

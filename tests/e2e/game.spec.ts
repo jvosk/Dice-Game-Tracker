@@ -623,6 +623,11 @@ test('the final round can be switched off, and is hidden under an exact target',
   await noSideways(page);
   await shot(page, 'target-settings');
   await open(page, 'Back');
-  await press(page, 'Straight', 'Bank');
+  // An opening turn can't be stolen, so the second bank is the one that waits.
+  await press(page, '1', 'Bank', 'Bust', 'Straight', 'Bank');
+  await expect(page.getByTestId('standings')).toContainText('Steal, or Ann wins');
+  await expect(key(page, '1')).toBeDisabled();
+  await expectFits(page);
+  await press(page, 'Steal', 'Bust');
   await expect(page.getByTestId('winner')).toHaveText('Ann wins');
 });
