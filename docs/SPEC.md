@@ -24,7 +24,8 @@ Mississippi Marbles is the standard preset. Exact target + Welfare is the other 
 | Other triples | 100 × face |
 | Four, five, six of a kind | Doubling: each extra die doubles the triple (6s: 1,200, 2,400, 4,800) |
 | Other options for four or more | Fixed 1,000 / 3,000 / 5,000 (editable); linear, adding the triple value per die |
-| Straight, three pairs | 2,000, 1,500; single pairs never score |
+| Straight | 2,000 |
+| Special combinations | Three pairs on, at 1,500. Two triples (2,500), four of a kind + pair (1,500) and full house (1,500) are off. Each has its own switch and points; single pairs never score |
 | Four 2s | Score wiped to zero in regular play; elimination in a tiebreak (can be switched off) |
 | Open again after a wipe | Required (editable) |
 | Target mode | Threshold (or Exact, with Welfare) |
@@ -84,11 +85,19 @@ As soon as a turn’s total would go over, a warning says by how much and who ge
 
 With the wipe on, `2` then `*` applies it at once, then holds the turn. Press Bust to move on, or Undo if it was a mistake. With the wipe off, the same keys score four of a kind.
 
+### Special combinations
+
+Three pairs, two triples, four of a kind + pair, and full house share one button. What it does depends on how many are switched on:
+
+- **None:** it stays in place, greyed out.
+- **One:** it shows that combination and scores it in one tap.
+- **Two or more:** it reads Special and opens a list over the keys, with each combination’s points and Cancel. Any that need more dice than are left are greyed out; if that is all of them, so is Special.
+
 ### Impossible input and Undo
 
 The app refuses input that can’t physically happen. Touch buttons are greyed out; a numpad press shows a short error message.
 
-- A meld needing more dice than are left.
+- A meld needing more dice than are left, or a special combination that is switched off.
 - `*` anywhere but directly after a triple or another `*`, or when that triple used the last die.
 - `+` as the first press with nothing to steal, or twice in a row.
 - Bank before the player has keyed a scoring meld, or straight after Next.
@@ -134,7 +143,7 @@ Under the cut-throat setting, only the players tied for highest after the final 
 | 1 | 5 | Steal / → (next throw) |
 | 111 | 222 | 333 |
 | 444 | 555 | 666 |
-| Straight | 3 pairs | +die |
+| Straight | 3 pairs, or Special | +die |
 | Undo | Bust | Bank |
 
 The wireless numpad is optional and does the same actions; see the keying section. The chart and settings open from the standings area, away from the scoring buttons.
@@ -180,12 +189,13 @@ Give each meld its own key, identified by what was kept rather than by points. S
 | Single 5 | 1 | `.` |
 | Extra matching die | 1 | `*` |
 | Straight | 6 | `7` |
-| Three pairs | 6 | `8` |
+| Special combination: three pairs, two triples, four of a kind + pair | 6 | `8` |
+| Special combination: full house | 5 | `8` |
 | Next throw; as first press, steal | 0 | `+` |
 | Undo | – | `/` |
 | Bank, Bust | – | Enter, `-` |
 
-The phone shows the same actions as labelled buttons. Each `*` adds a matching die to a triple, scored by the doubling, fixed or linear setting.
+The phone shows the same actions as labelled buttons. Each `*` adds a matching die to a triple, scored by the doubling, fixed or linear setting. `8` does what the special combinations button does.
 
 ## MVP
 
@@ -196,7 +206,7 @@ The MVP is a static, offline-capable web page with no server or accounts.
 | Setup | Names, order, target, and a Game settings screen with every rule | Saved groups |
 | Presets | Mississippi Marbles, Exact target + Welfare; editable target, target mode, final round, leftover dice, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes |
 | Input | Meld keys on screen and numpad, `+`, Undo, refusal of impossible input | Shorthand totals toggle |
-| Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty, rarer melds |
+| Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty |
 | Screen | Player, turn total, dice left, standings, last action, tiebreak |  |
 | Game editing | Rename, add, remove | Manual score edits (TBD) |
 | Stats | Score chart with busts | Luck and decision analysis, timing inference |
@@ -217,6 +227,8 @@ Save timestamps and `+` presses from the start, so later analysis works on early
 - `6` then `*` `*` scores 2,400 doubling, 3,000 fixed, 1,800 linear.
 - `2` then `*` with the wipe on clears the score; only Bust or Undo is then accepted. With it off, the keys score four of a kind.
 - Using all six dice resets the count to six.
+- A special combination scores its own points only while it is switched on. A full house uses five dice; the others use six.
+- A game saved before the special combinations settings replays to the same scores, with only three pairs on.
 - With three dice left, a triple followed by `*` is refused, as is a straight.
 - Repeated Undo walks back across turns, after which a refused key can be accepted.
 - B steals from A and banks: A gets nothing. C then steals from B and banks: B gets nothing. If C busts, B keeps the pool.
@@ -278,8 +290,10 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Tiebreak stealing | Only from the turn just before; after a bust, start fresh |
 | Tiebreak and game scores | Unchanged, including when stealing |
 | Four 2s | Wipes in regular play, eliminates in a tiebreak; Bust or Undo to move on |
-| Four 2s plus a pair | No extra key; keying it as three pairs is the players’ call |
-| Two triples | No key; enter as two triples |
+| Four 2s in a special combination | Never wipes by itself; whether to key it as the combination or as four 2s is the players’ call |
+| Two triples | While its special combination is off, enter as two triples |
+| Special combinations | Each is switched on or off, with its own points. Only three pairs is on by default |
+| Extra die after a special combination | Refused; `*` only follows a triple |
 | Steal before opening | Never, except by the mercy rule |
 | Mercy rule | Unopened or wiped player may steal once the previous player has been on the board 3 turns (editable) |
 | Turns counted for mercy | Previous player’s turns after their opening turn, busts included |
@@ -319,7 +333,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Riding an opening turn | Refused by default, in regular play. A setting allows it |
 | Riding and the final round | A winning bank starts the final round at once, and the last turn can’t be ridden |
 | Target mode or final round setting changed during the final round | The final round carries on |
-| Games saved before these settings | Play on with a final round and stealing |
+| Games saved before these settings | Play on with a final round and stealing, and with three pairs as the only special combination |
 
 # Reference: how the family varies
 

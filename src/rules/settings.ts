@@ -1,10 +1,17 @@
-import type { Settings } from './types';
+import type { Settings, Special } from './types';
 
 /** Settings that games saved before they existed don't have, with what those games played by. */
 const addedLater = {
   targetMode: 'threshold',
   finalRound: true,
   leftoverDice: 'steal',
+  twoTriples: 2_500,
+  fourAndPair: 1_500,
+  fullHouse: 1_500,
+  threePairsOn: true,
+  twoTriplesOn: false,
+  fourAndPairOn: false,
+  fullHouseOn: false,
   rideOpeningTurns: false,
 } as const;
 
@@ -28,6 +35,12 @@ export const mississippiMarbles: Settings = {
   tiebreak: 'cutThroat',
   ...addedLater,
 };
+
+const SPECIALS: readonly Special[] = ['threePairs', 'twoTriples', 'fourAndPair', 'fullHouse'];
+
+/** The special combinations that score, in the order they are listed. */
+export const specialsOn = (settings: Settings): Special[] =>
+  SPECIALS.filter((kind) => settings[`${kind}On`]);
 
 /** What the Exact target + Welfare preset changes. Dice scoring stays as it is. */
 export const exactWelfare = {

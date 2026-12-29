@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { choiceLabels, settingLabels } from './describe';
-import { exactWelfare, mississippiMarbles, sameRules, type Face, type Settings } from './rules';
+import { exactWelfare, mississippiMarbles, sameRules, type Face, type Settings, type Special } from './rules';
 
 interface Props {
   settings: Settings;
@@ -27,6 +27,27 @@ export function RulesFields({ settings, onChange: change }: Props) {
         onChange={(event) => change({ [key]: event.currentTarget.checked })}
       />
     </label>
+  );
+  const special = (kind: Special) => (
+    <div class="row special" role="group" aria-label={settingLabels[kind]}>
+      <span>{settingLabels[kind]}</span>
+      <NumberInput
+        label={`${settingLabels[kind]} points`}
+        value={settings[kind]}
+        min={0}
+        disabled={!settings[`${kind}On`]}
+        onCommit={(value) => change({ [kind]: value })}
+      />
+      <span class="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={`Score ${settingLabels[kind].toLowerCase()}`}
+          checked={settings[`${kind}On`]}
+          onChange={(event) => change({ [`${kind}On`]: event.currentTarget.checked })}
+        />
+      </span>
+    </div>
   );
   const choice = <K extends keyof typeof choiceLabels>(key: K) => (
     <Choice<string>
@@ -120,7 +141,17 @@ export function RulesFields({ settings, onChange: change }: Props) {
             />
           ))}
         {number('straight')}
-        {number('threePairs')}
+      </section>
+      <section>
+        <h2>Special combinations</h2>
+        {special('threePairs')}
+        {special('twoTriples')}
+        {special('fourAndPair')}
+        {special('fullHouse')}
+        <p class="note">
+          With two or more on, they share a Special button.
+          {settings.fourTwosWipe && ' If one includes four 2s, whether that wipes is up to you.'}
+        </p>
       </section>
     </>
   );
@@ -163,16 +194,18 @@ interface TextFieldProps {
   label: string;
   value: string;
   numeric?: boolean;
+  disabled?: boolean;
   /** Called with new text when the player finishes typing. Ignoring it puts the old value back. */
   onCommit: (text: string) => void;
 }
 
-export function TextField({ label, value, numeric = false, onCommit }: TextFieldProps) {
+export function TextField({ label, value, numeric = false, disabled = false, onCommit }: TextFieldProps) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <input
       aria-label={label}
       value={typed ?? value}
+      disabled={disabled}
       inputMode={numeric ? 'numeric' : 'text'}
       maxLength={numeric ? 7 : 20}
       autocomplete="off"
@@ -193,23 +226,31 @@ interface NumberFieldProps {
   label: string;
   value: number;
   min: number;
+  disabled?: boolean;
   onCommit: (value: number) => void;
 }
 
-function NumberField({ label, value, min, onCommit }: NumberFieldProps) {
+function NumberField(props: NumberFieldProps) {
   return (
     <label class="row">
-      <span>{label}</span>
-      <TextField
-        label={label}
-        value={String(value)}
-        numeric
-        onCommit={(text) => {
-          const next = Number(text);
-          if (/^\d{1,7}$/.test(text) && next >= min && next !== value) onCommit(next);
-        }}
-      />
+      <span>{props.label}</span>
+      <NumberInput {...props} />
     </label>
+  );
+}
+
+function NumberInput({ label, value, min, disabled, onCommit }: NumberFieldProps) {
+  return (
+    <TextField
+      label={label}
+      value={String(value)}
+      numeric
+      disabled={disabled}
+      onCommit={(text) => {
+        const next = Number(text);
+        if (/^\d{1,7}$/.test(text) && next >= min && next !== value) onCommit(next);
+      }}
+    />
   );
 }
 

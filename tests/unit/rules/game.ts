@@ -9,6 +9,7 @@ import {
   type GameEvent,
   type GameState,
   type Settings,
+  type Special,
 } from '../../../src/rules';
 
 /**
@@ -61,6 +62,10 @@ export class Game {
   add(body: EventBody): this {
     this.applied.push(this.append(body));
     return this;
+  }
+
+  special(kind: Special): this {
+    return this.add({ type: 'meld', meld: { kind } });
   }
 
   /** Space-separated keys, such as '6 * bank'. */
