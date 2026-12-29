@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { dice, nameOf, points } from './describe';
+import { dice, nameOf, points, settingLabels, specialLabels } from './describe';
 import {
   overshoot,
   refusal,
+  specialsOn,
   undoTarget,
   type EventLog,
   type Face,
@@ -24,7 +25,9 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
   const leftovers = settings.leftoverDice;
   const gift = overshoot(state);
   // Tied to this press, so any other change to the game closes the list.
-  const [pickingAt, setPickingAt] = useState<number | null>(null);
+  const [picker, setPicker] = useState<{ of: 'gift' | 'special'; at: number } | null>(null);
+  const picking = picker?.at === log.length ? picker.of : null;
+  const specials = specialsOn(settings);
   const choosing = phase === 'lastSteal' && turn.last === null;
 
   const key = (request: Request, label: ComponentChildren, detail = '', style = '') => (
@@ -43,7 +46,28 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
   const triple = (face: Face) =>
     meld({ kind: 'triple', face }, String(face).repeat(3), points(settings.triples[face]));
 
-  if (gift?.choose && pickingAt === log.length) {
+  const cancel = (
+    <button type="button" class="cancel" onClick={() => setPicker(null)}>
+      Cancel
+    </button>
+  );
+  /** One combination has the button to itself; more share it, through a list. */
+  const specialKey = () => {
+    const [first = 'threePairs', ...others] = specials;
+    if (!others.length) return meld({ kind: first }, specialLabels[first], points(settings[first]));
+    return (
+      <button
+        type="button"
+        disabled={specials.every((kind) => refusal(state, { type: 'meld', meld: { kind } }))}
+        onClick={() => setPicker({ of: 'special', at: log.length })}
+      >
+        Special
+        <small>pick one</small>
+      </button>
+    );
+  };
+
+  if (gift?.choose && picking === 'gift') {
     return (
       <section class="keypad picker" aria-label="Who gets the points">
         <h2>Tied for lowest. Who gets {points(gift.each)}?</h2>
@@ -53,9 +77,16 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
             {gift.wins && <small>and wins</small>}
           </button>
         ))}
-        <button type="button" class="cancel" onClick={() => setPickingAt(null)}>
-          Cancel
-        </button>
+        {cancel}
+      </section>
+    );
+  }
+  if (picking === 'special') {
+    return (
+      <section class="keypad picker specials" aria-label="Special combinations">
+        <h2>Special combinations</h2>
+        {specials.map((kind) => meld({ kind }, settingLabels[kind], points(settings[kind])))}
+        {cancel}
       </section>
     );
   }
@@ -79,7 +110,7 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
       {triple(5)}
       {triple(6)}
       {meld({ kind: 'straight' }, 'Straight', points(settings.straight))}
-      {meld({ kind: 'threePairs' }, '3 pairs', points(settings.threePairs))}
+      {specialKey()}
       {meld(
         { kind: 'extra' },
         '+die',
@@ -96,7 +127,7 @@ export function Keypad({ state, log, onPress, onUndo }: Props) {
           type="button"
           class="over"
           disabled={refusal(state, gift.choose ? { type: 'bank', to: gift.to[0]! } : { type: 'bank' }) !== null}
-          onClick={() => (gift.choose ? setPickingAt(log.length) : onPress({ type: 'bank' }))}
+          onClick={() => (gift.choose ? setPicker({ of: 'gift', at: log.length }) : onPress({ type: 'bank' }))}
         >
           Bank
           <small>over by {points(gift.over)}</small>

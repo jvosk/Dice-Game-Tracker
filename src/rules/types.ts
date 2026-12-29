@@ -13,6 +13,14 @@ export interface Settings {
   fixedOfAKind: readonly [four: number, five: number, six: number];
   straight: number;
   threePairs: number;
+  twoTriples: number;
+  fourAndPair: number;
+  fullHouse: number;
+  /** Which special combinations score. The points above are kept while one is off. */
+  threePairsOn: boolean;
+  twoTriplesOn: boolean;
+  fourAndPairOn: boolean;
+  fullHouseOn: boolean;
   fourTwosWipe: boolean;
   reopenAfterWipe: boolean;
   mercyTurns: number;
@@ -26,12 +34,15 @@ export interface Settings {
   leftoverDice: 'none' | 'ride' | 'steal';
 }
 
+/** Combinations that share a button, each switched on or off in the settings. */
+export type Special = 'threePairs' | 'twoTriples' | 'fourAndPair' | 'fullHouse';
+
 export type Meld =
   | { kind: 'triple'; face: Face }
   | { kind: 'single'; face: 1 | 5 }
   | { kind: 'extra' }
   | { kind: 'straight' }
-  | { kind: 'threePairs' };
+  | { kind: Special };
 
 /** What a player can press during play. The app refuses the impossible ones. */
 export type Action =

@@ -607,3 +607,66 @@ test('riding leaves both players their points', async ({ page }) => {
   await expect(row(page, 'Ann')).toContainText('600');
   await expect(row(page, 'Ben')).toContainText('700');
 });
+
+test('one special combination has its own button; more share a list', async ({ page }) => {
+  await start(page, ['Ann', 'Ben']);
+  await expect(key(page, '3 pairs')).toContainText('1,500');
+
+  await open(page, 'Settings');
+  const points = page.getByLabel('Full house points');
+  await expect(points).toBeDisabled();
+  await page.getByLabel('Score full house').tap();
+  await expect(page.getByRole('status')).toHaveText('Full house: on');
+  await set(page, 'Full house points', '1750');
+  await page.getByLabel('Score three pairs').tap();
+  await open(page, 'Back');
+  await expect(key(page, 'Full house')).toContainText('1,750');
+  await expectFits(page);
+  await shot(page, 'special-one');
+
+  await open(page, 'Settings');
+  for (const name of ['three pairs', 'two triples', 'four of a kind + pair']) {
+    await page.getByLabel(`Score ${name}`).tap();
+  }
+  await noSideways(page);
+  await page.getByRole('heading', { name: 'Special combinations' }).scrollIntoViewIfNeeded();
+  await shot(page, 'special-settings');
+  await open(page, 'Back');
+  await expectFits(page);
+  await shot(page, 'special-button');
+
+  const list = page.getByRole('region', { name: 'Special combinations' });
+  await press(page, 'Special');
+  await expect(list.getByRole('button')).toHaveText([
+    'Three pairs1,500',
+    'Two triples2,500',
+    'Four of a kind + pair1,500',
+    'Full house1,750',
+    'Cancel',
+  ]);
+  for (const button of await list.getByRole('button').all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await open(page, 'Cancel');
+  await expect(page.getByTestId('total')).toHaveText('0');
+
+  // With five dice left, only the full house fits.
+  await press(page, '1', 'Special');
+  await expect(list.locator('button:enabled')).toHaveText(['Full house1,750', 'Cancel']);
+  await shot(page, 'special-list');
+  await list.getByRole('button', { name: 'Full house' }).tap();
+  await expect(page.getByTestId('melds')).toHaveText('1Full house');
+  await expect(page.getByTestId('last')).toHaveText('Ann kept Full house, +1,750');
+  await expect(page.getByTestId('hint')).toContainText('Hot dice');
+  await press(page, '1', '1');
+  await expect(key(page, 'Special')).toBeDisabled();
+});
+
+test('with every special combination off, the button stays but is greyed out', async ({ page }) => {
+  await start(page, ['Ann', 'Ben']);
+  await open(page, 'Settings');
+  await page.getByLabel('Score three pairs').tap();
+  await open(page, 'Back');
+  await expect(key(page, '3 pairs')).toBeDisabled();
+  await expectFits(page);
+});

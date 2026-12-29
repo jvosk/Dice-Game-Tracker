@@ -9,6 +9,7 @@ import {
   type Overshoot,
   type PlayerId,
   type Settings,
+  type Special,
 } from './rules';
 
 export const points = (n: number) => n.toLocaleString('en-US');
@@ -19,6 +20,14 @@ export function nameOf(state: GameState, id: PlayerId | null): string {
   // A pool can outlive the player who banked it.
   return state.players.find((p) => p.id === id)?.name ?? 'Removed player';
 }
+
+/** Short enough for a button. */
+export const specialLabels: Record<Special, string> = {
+  threePairs: '3 pairs',
+  twoTriples: '2 triples',
+  fourAndPair: '4 + pair',
+  fullHouse: 'Full house',
+};
 
 /** The melds as the dice set aside, with extra dice joined to their triple. */
 export function meldLabels(melds: readonly Meld[]): string[] {
@@ -38,7 +47,10 @@ export function meldLabels(melds: readonly Meld[]): string[] {
         labels.push('Straight');
         break;
       case 'threePairs':
-        labels.push('3 pairs');
+      case 'twoTriples':
+      case 'fourAndPair':
+      case 'fullHouse':
+        labels.push(specialLabels[meld.kind]);
         break;
     }
   }
@@ -127,6 +139,13 @@ export const settingLabels: Record<keyof Settings, string> = {
   fixedOfAKind: 'Fixed values',
   straight: 'Straight',
   threePairs: 'Three pairs',
+  twoTriples: 'Two triples',
+  fourAndPair: 'Four of a kind + pair',
+  fullHouse: 'Full house',
+  threePairsOn: 'Three pairs',
+  twoTriplesOn: 'Two triples',
+  fourAndPairOn: 'Four of a kind + pair',
+  fullHouseOn: 'Full house',
   fourTwosWipe: 'Four 2s wipe the score',
   reopenAfterWipe: 'Open again after a wipe',
   mercyTurns: 'Turns before a mercy steal',

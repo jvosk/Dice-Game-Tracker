@@ -366,6 +366,22 @@ select {
   padding: 0 6px;
 }
 
+/* One combination to a line, with its points at the far end. */
+.specials {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.specials button:not(.cancel) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+
+.specials small {
+  font-size: 18px;
+}
+
 .picker .name {
   display: block;
 }
@@ -399,6 +415,15 @@ select {
   flex: 0 0 112px;
   width: 112px;
   text-align: right;
+}
+
+.special span:first-child {
+  flex: 1;
+}
+
+.row input:disabled {
+  border-color: transparent;
+  color: #6b7f77;
 }
 
 .row select {

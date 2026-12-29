@@ -10,6 +10,11 @@ describe('meldLabels', () => {
   it('joins extra dice to their triple', () => {
     expect(meldLabels(new Game().press('6 * * 0').state.turn.melds)).toEqual(['66666', '1']);
   });
+
+  it('names special combinations', () => {
+    const game = new Game({ fullHouseOn: true }).special('fullHouse').press('0');
+    expect(meldLabels(game.state.turn.melds)).toEqual(['Full house', '1']);
+  });
 });
 
 describe('stillNeeds', () => {
@@ -87,6 +92,8 @@ describe('lastAction', () => {
   it('names a single changed setting', () => {
     expect(last(new Game().change({ target: 5_000 }))).toBe('Points to win: 5,000');
     expect(last(new Game().change({ fourTwosWipe: false }))).toBe('Four 2s wipe the score: off');
+    expect(last(new Game().change({ fullHouseOn: true }))).toBe('Full house: on');
+    expect(last(new Game().change({ fullHouse: 2_000 }))).toBe('Full house: 2,000');
     expect(last(new Game().change({ target: 1, single5: 0 }))).toBe('Settings changed');
   });
 

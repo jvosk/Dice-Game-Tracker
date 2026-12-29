@@ -9,8 +9,12 @@ export function diceNeeded(meld: Meld): number {
     case 'single':
     case 'extra':
       return 1;
+    case 'fullHouse':
+      return 5;
     case 'straight':
     case 'threePairs':
+    case 'twoTriples':
+    case 'fourAndPair':
       return DICE;
   }
 }
@@ -46,11 +50,13 @@ export function addMeld(turn: TurnState, meld: Meld, settings: Settings): TurnSt
       matching = { face, count: count + 1 };
       break;
     }
+    // Four 2s inside a special combination don't wipe: that is the players' call.
     case 'straight':
-      points = settings.straight;
-      break;
     case 'threePairs':
-      points = settings.threePairs;
+    case 'twoTriples':
+    case 'fourAndPair':
+    case 'fullHouse':
+      points = settings[meld.kind];
       break;
   }
   const left = turn.diceLeft - diceNeeded(meld);

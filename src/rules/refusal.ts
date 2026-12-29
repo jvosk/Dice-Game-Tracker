@@ -1,6 +1,7 @@
 import { diceNeeded } from './melds';
 import { overshoot } from './overshoot';
-import type { Action, GameState, Request } from './types';
+import { specialsOn } from './settings';
+import type { Action, GameState, Meld, Request, Settings } from './types';
 
 export const MAX_PLAYERS = 10;
 
@@ -51,6 +52,19 @@ function pressRefusal(state: GameState, action: Action): string | null {
       return null;
     case 'meld':
       if (action.meld.kind === 'extra' && !turn.matching) return 'No triple to add to';
+      if (switchedOff(action.meld, settings)) return 'That combination is switched off';
       return diceNeeded(action.meld) > turn.diceLeft ? 'Not enough dice left' : null;
+  }
+}
+
+function switchedOff({ kind }: Meld, settings: Settings): boolean {
+  switch (kind) {
+    case 'threePairs':
+    case 'twoTriples':
+    case 'fourAndPair':
+    case 'fullHouse':
+      return !specialsOn(settings).includes(kind);
+    default:
+      return false;
   }
 }
