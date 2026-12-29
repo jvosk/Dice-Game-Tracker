@@ -11,6 +11,7 @@ const addedLater = {
   twoTriplesOn: false,
   fourAndPairOn: false,
   fullHouseOn: false,
+  rideOpeningTurns: false,
 } as const;
 
 /** Settings from a saved game, with any that it is too old to have filled in. */

@@ -32,6 +32,8 @@ export interface Settings {
   ending: 'finalRound' | 'exact';
   /** What the next player may do with a bank's points and dice. Riding costs its owner nothing. */
   leftoverDice: 'none' | 'ride' | 'steal';
+  /** Off by default: Ride is refused after a player's opening turn. */
+  rideOpeningTurns: boolean;
 }
 
 /** Combinations that share a button, each switched on or off in the settings. */

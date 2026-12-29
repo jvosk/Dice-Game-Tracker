@@ -8,7 +8,7 @@ Build a tap-as-you-keep tracker for Mississippi Marbles as a single-page web app
 
 - **Default rules:** 700 to open, 11,000 or more to win, stealing on.
 - **Input:** one key per meld, on screen or on a wireless numpad.
-- **Only physically impossible input is refused; game rules are not enforced, apart from the tiebreak Bank button and stealing an opening turn**. Undo fixes mistakes.
+- **Only physically impossible input is refused; game rules are not enforced, apart from the tiebreak Bank button and stealing or riding an opening turn**. Undo fixes mistakes.
 - **Core design choice:** store an event log and derive scores from it, so undo and stealing stay consistent.
 
 ## Recommended ruleset groups
@@ -102,7 +102,7 @@ The app refuses input that can’t physically happen. Touch buttons are greyed o
 - Bank before the player has keyed a scoring meld, or straight after Next.
 - After four 2s with the wipe on, anything except Bust or Undo.
 
-Game rules are still left to the players, with two exceptions: in a tiebreak, Bank stays greyed out until the turn total beats the high score, and in regular play an opening turn can’t be stolen unless the setting allows it. Each Undo reverses the latest applied event, including a player removal, across turns if pressed repeatedly. Refused input is not logged.
+Game rules are still left to the players, with two exceptions: in a tiebreak, Bank stays greyed out until the turn total beats the high score, and in regular play an opening turn can’t be stolen or ridden unless the setting allows it. Each Undo reverses the latest applied event, including a player removal, across turns if pressed repeatedly. Refused input is not logged.
 
 ### Stealing and edits during a game
 
@@ -277,7 +277,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Steal result | Banked: previous player gets nothing. Bust: previous player keeps the turn |
 | Steal chains | Continue until a fresh start or bust |
 | All dice used before a bank | Stealer gets all six |
-| Impossible input | Refused; game rules are not enforced, except tiebreak Bank and stealing an opening turn |
+| Impossible input | Refused; game rules are not enforced, except tiebreak Bank and stealing or riding an opening turn |
 | Bank after Next | Refused until the new throw scores; otherwise it is a bust |
 | Final round | Starts when a winning score is banked and kept |
 | Winner | Highest score after the final round; a tie for highest goes to the tiebreak setting |
@@ -327,7 +327,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Banked steal that goes over | If anyone can get the Welfare points, they do, and the player stolen from gets nothing. If nobody can, the steal fails like a bust and that player keeps the turn. The lowest player is found with the stolen points already taken away |
 | Leftover dice | None, Ride or Steal |
 | Riding | The rider starts from the last bank’s points and dice left. Banked: both players keep their points. Bust: the rider gets nothing |
-| Riding an opening turn | Allowed, since its owner loses nothing |
+| Riding an opening turn | Refused by default, in regular play. A setting allows it |
 | Riding and the final round | A winning bank starts the final round at once, and the last turn can’t be ridden |
 | Ending changed during the final round | The final round carries on |
 | Games saved before these settings | Play on with a final round and stealing, and with three pairs as the only special combination |

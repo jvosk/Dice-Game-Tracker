@@ -162,8 +162,16 @@ describe('leftover dice', () => {
     expect(game.accepts('steal')).toBe(false);
   });
 
-  it('leaves both players their points after a banked ride, even of an opening turn', () => {
-    const game = new Game({ leftoverDice: 'ride' }).press('6 bank steal 0 bank');
+  it('refuses to ride an opening turn by default, but not later turns', () => {
+    const game = new Game({ leftoverDice: 'ride' }, ['a', 'b']).press('6 bank');
+    expect(game.accepts('steal')).toBe(false);
+    expect(hint(game.state)).toBe('Opening turn: can’t be ridden');
+    game.press('bust 6 bank');
+    expect(game.accepts('steal')).toBe(true);
+  });
+
+  it('leaves both players their points after a banked ride, and an opening turn if set', () => {
+    const game = new Game({ leftoverDice: 'ride', rideOpeningTurns: true }).press('6 bank steal 0 bank');
     expect(game.scores).toEqual({ a: 600, b: 700, c: 0 });
     expect(game.player('a').onBoard).toBe(true);
     expect(game.state.turns).toMatchObject([
@@ -175,7 +183,7 @@ describe('leftover dice', () => {
   });
 
   it('starts the final round at once, since a ride can’t undo a winning bank', () => {
-    const ride = new Game({ leftoverDice: 'ride', target: 500 }, ['a', 'b']).press('5 bank');
+    const ride = new Game({ leftoverDice: 'ride', rideOpeningTurns: true, target: 500 }, ['a', 'b']).press('5 bank');
     expect(ride.state.phase).toBe('finalRound');
     ride.press('steal 0 bank');
     expect(ride.state.winnerIds).toEqual(['b']);
@@ -210,7 +218,7 @@ describe('a game saved before these settings', () => {
     game.press('6 bank steal 0 bank');
     const [start, ...rest] = game.log;
     if (start?.type !== 'start') throw new Error('No start');
-    const { ending, leftoverDice, ...old } = start.settings;
+    const { ending, leftoverDice, rideOpeningTurns, ...old } = start.settings;
     const state = replay([{ ...start, settings: old as Settings }, ...rest]);
     expect(state).toEqual(game.state);
     expect(state.players.map((p) => p.score)).toEqual([0, 700]);
