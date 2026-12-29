@@ -2,7 +2,8 @@ import type { Settings } from './types';
 
 /** Settings that games saved before they existed don't have, with what those games played by. */
 const addedLater = {
-  ending: 'finalRound',
+  targetMode: 'threshold',
+  finalRound: true,
   leftoverDice: 'steal',
   rideOpeningTurns: false,
 } as const;
@@ -32,7 +33,7 @@ export const mississippiMarbles: Settings = {
 export const exactWelfare = {
   target: 10_000,
   openingScore: 500,
-  ending: 'exact',
+  targetMode: 'exact',
   leftoverDice: 'none',
 } as const satisfies Partial<Settings>;
 

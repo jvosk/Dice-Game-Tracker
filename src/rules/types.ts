@@ -21,7 +21,9 @@ export interface Settings {
   /** Ties for highest, and for lowest when points go over an exact target. */
   tiebreak: 'cutThroat' | 'casual';
   /** 'exact': the first to land on the target wins, and points that go over go to the lowest. */
-  ending: 'finalRound' | 'exact';
+  targetMode: 'threshold' | 'exact';
+  /** Off: the first to reach the target wins at once. An exact target never has a final round. */
+  finalRound: boolean;
   /** What the next player may do with a bank's points and dice. Riding costs its owner nothing. */
   leftoverDice: 'none' | 'ride' | 'steal';
   /** Off by default: Ride is refused after a player's opening turn. */

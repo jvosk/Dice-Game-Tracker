@@ -27,11 +27,12 @@ Mississippi Marbles is the standard preset. Exact target + Welfare is the other 
 | Straight, three pairs | 2,000, 1,500; single pairs never score |
 | Four 2s | Score wiped to zero in regular play; elimination in a tiebreak (can be switched off) |
 | Open again after a wipe | Required (editable) |
-| Ending | Final round (or Exact + Welfare) |
+| Target mode | Threshold (or Exact, with Welfare) |
+| Final round | On (editable). Hidden under an exact target, which never has one |
 | Leftover dice | Steal (or None, or Ride) |
 | Steal an opening turn | No (editable) |
 | Mercy rule | After 3 turns (editable) |
-| Ties | Cut-throat (default) or casual. Decides ties for highest, and ties for lowest under Exact + Welfare |
+| Ties | Cut-throat (default) or casual. Decides ties for highest, and ties for lowest under an exact target |
 | Three-bust penalty | Off |
 
 The Exact target + Welfare preset sets exactly 10,000 to win, 500 to open and leftover dice to None. It keeps the table’s dice values and four 2s rule.
@@ -52,7 +53,7 @@ Presets for later (Exact / Welfare is built):
 - Four 2s: when the wipe is on, clear the score (regular play) or eliminate the player (tiebreak).
 - Steals: a banked steal removes the previous player’s turn points; a bust leaves them.
 - Final round: starts once a winning score is banked and survives the next player’s choice. Each other player then gets one turn, and the last bank can still be stolen.
-- Winner: with a final-round ending, the highest score after it; a tie for highest goes to the tiebreak setting (cut-throat plays off, casual shares the win). Under the Exact + Welfare ending, the first to land exactly on the target wins at once, with no final round or tiebreak.
+- Winner: with a final-round ending, the highest score after it; a tie for highest goes to the tiebreak setting (cut-throat plays off, casual shares the win). With the final round off, the first to bank the target or more wins at once. Under an exact target, the first to land exactly on the target wins at once, with no final round or tiebreak.
 - Welfare: a bank that goes over the target leaves the scorer’s total alone and gives the turn’s points to the lowest player.
 
 ### What the players police
@@ -193,7 +194,7 @@ The MVP is a static, offline-capable web page with no server or accounts.
 | Area | In the MVP | Later |
 | --- | --- | --- |
 | Setup | Names, order, target, and a Game settings screen with every rule | Saved groups |
-| Presets | Mississippi Marbles, Exact target + Welfare; editable target, ending, leftover dice, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes; other endings |
+| Presets | Mississippi Marbles, Exact target + Welfare; editable target, target mode, final round, leftover dice, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes |
 | Input | Meld keys on screen and numpad, `+`, Undo, refusal of impossible input | Shorthand totals toggle |
 | Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty, rarer melds |
 | Screen | Player, turn total, dice left, standings, last action, tiebreak |  |
@@ -302,7 +303,9 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Late joiner | Starts at zero, must open, joins at the end of the order; not allowed once the final round starts |
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |
 | Penalty below zero (later) | Not allowed (advanced toggle) |
-| Exact ending | The first to bank exactly the target wins at once, with no final round or tiebreak |
+| Final round setting | Only for a threshold target. An exact target never has a final round |
+| Threshold with the final round off | The first to bank the target or more wins at once, even if that bank could have been stolen |
+| Exact target | The first to bank exactly the target wins at once, with no final round or tiebreak |
 | Bank over an exact target (Welfare) | The scorer’s total stays put. The lowest player gets the whole turn total |
 | Welfare, tie for lowest | Cut-throat: the scorer picks one player, who gets the full points. Casual: split evenly, each share rounded down to the nearest 50 |
 | Welfare, scorer is lowest or tied for lowest | Nobody gets the points |
@@ -315,7 +318,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Riding | The rider starts from the last bank’s points and dice left. Banked: both players keep their points. Bust: the rider gets nothing |
 | Riding an opening turn | Refused by default, in regular play. A setting allows it |
 | Riding and the final round | A winning bank starts the final round at once, and the last turn can’t be ridden |
-| Ending changed during the final round | The final round carries on |
+| Target mode or final round setting changed during the final round | The final round carries on |
 | Games saved before these settings | Play on with a final round and stealing |
 
 # Reference: how the family varies

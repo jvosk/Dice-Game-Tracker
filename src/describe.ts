@@ -136,20 +136,24 @@ export const settingLabels: Record<keyof Settings, string> = {
   stealOpeningTurns: 'Opening turns can be stolen',
   rideOpeningTurns: 'Opening turns can be ridden',
   tiebreak: 'Ties',
-  ending: 'Ending',
+  targetMode: 'Target',
+  finalRound: 'Final round',
   leftoverDice: 'Leftover dice',
 };
 
 export const choiceLabels = {
   tiebreak: { cutThroat: 'Cut-throat', casual: 'Casual' },
-  ending: { finalRound: 'Final round', exact: 'Exact + Welfare' },
+  targetMode: { threshold: 'Threshold', exact: 'Exact' },
   leftoverDice: { none: 'None', ride: 'Ride', steal: 'Steal' },
 } as const;
 
 /** The rules that shape a game most, for the setup screen. */
-export function summary({ ending, openingScore, leftoverDice }: Settings): string {
+export function summary(settings: Settings): string {
+  const { targetMode, finalRound, openingScore, leftoverDice } = settings;
+  const ending =
+    targetMode === 'exact' ? 'Exact + Welfare' : finalRound ? 'Final round' : 'No final round';
   const leftovers = { none: 'no stealing or riding', ride: 'riding', steal: 'stealing' }[leftoverDice];
-  return `${choiceLabels.ending[ending]}, ${points(openingScore)} to open, ${leftovers}`;
+  return `${ending}, ${points(openingScore)} to open, ${leftovers}`;
 }
 
 function describeChanges(changes: Partial<Settings>): string {

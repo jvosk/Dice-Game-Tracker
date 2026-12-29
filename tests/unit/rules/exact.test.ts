@@ -196,18 +196,42 @@ describe('leftover dice', () => {
   });
 });
 
+describe('a threshold target with the final round off', () => {
+  const instant = { finalRound: false, target: 500, stealOpeningTurns: true } as const;
+
+  it('is won at once by meeting or passing the target, even with stealing on', () => {
+    expect(new Game(instant).press('5 bank').state.winnerIds).toEqual(['a']);
+    const passed = new Game(instant).press('4 bank bust bust 4 bank');
+    expect(passed.state.winnerIds).toEqual(['a']);
+    expect(passed.scores.a).toBe(800);
+  });
+
+  it('is ignored under an exact target, which never has a final round', () => {
+    for (const finalRound of [true, false]) {
+      expect(exact(500, { finalRound }).press('5 bank').state.phase).toBe('over');
+      expect(exact(500, { finalRound }).press('4 bank 6 bank').state.phase).toBe('play');
+    }
+  });
+
+  it('does not call off a final round when switched off during one', () => {
+    const game = new Game({ target: 500 }, ['a', 'b']).press('5 bank').change({ finalRound: false });
+    expect(game.state.phase).toBe('finalRound');
+    expect(game.press('6 bank').state.winnerIds).toEqual(['b']);
+  });
+});
+
 describe('changing these settings mid-game', () => {
   it('lets a final round that is on carry on', () => {
     const game = new Game({ target: 500 }, ['a', 'b']).press('5 bank');
     expect(game.state.phase).toBe('finalRound');
-    game.change({ ending: 'exact' });
+    game.change({ targetMode: 'exact' });
     expect(game.state.phase).toBe('finalRound');
     expect(game.press('6 bank').state.winnerIds).toEqual(['b']);
   });
 
   it('starts no final round for a bank from before the ending changed', () => {
     const game = new Game({ target: 500, stealOpeningTurns: true }).press('6 bank');
-    game.change({ ending: 'exact' }).press('0 bank');
+    game.change({ targetMode: 'exact' }).press('0 bank');
     expect(game.state.phase).toBe('play');
   });
 });
@@ -218,7 +242,7 @@ describe('a game saved before these settings', () => {
     game.press('6 bank steal 0 bank');
     const [start, ...rest] = game.log;
     if (start?.type !== 'start') throw new Error('No start');
-    const { ending, leftoverDice, rideOpeningTurns, ...old } = start.settings;
+    const { targetMode, finalRound, leftoverDice, rideOpeningTurns, ...old } = start.settings;
     const state = replay([{ ...start, settings: old as Settings }, ...rest]);
     expect(state).toEqual(game.state);
     expect(state.players.map((p) => p.score)).toEqual([0, 700]);

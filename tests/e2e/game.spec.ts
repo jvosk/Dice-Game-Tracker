@@ -609,3 +609,20 @@ test('riding leaves both players their points', async ({ page }) => {
   await expect(row(page, 'Ann')).toContainText('600');
   await expect(row(page, 'Ben')).toContainText('700');
 });
+
+test('the final round can be switched off, and is hidden under an exact target', async ({ page }) => {
+  await start(page, ['Ann', 'Ben'], 1_000);
+  await open(page, 'Settings');
+  await expect(page.getByLabel('Final round')).toBeChecked();
+  await page.getByLabel('Target').selectOption('Exact');
+  await expect(page.getByLabel('Final round')).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Target: Exact');
+  await page.getByLabel('Target').selectOption('Threshold');
+  await page.getByLabel('Final round').tap();
+  await expect(page.getByLabel('Ties')).toHaveCount(0);
+  await noSideways(page);
+  await shot(page, 'target-settings');
+  await open(page, 'Back');
+  await press(page, 'Straight', 'Bank');
+  await expect(page.getByTestId('winner')).toHaveText('Ann wins');
+});

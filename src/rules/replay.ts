@@ -1,5 +1,5 @@
 import { addMeld, DICE } from './melds';
-import { isExact, overshoot } from './overshoot';
+import { overshoot } from './overshoot';
 import { refusal } from './refusal';
 import { complete } from './settings';
 import type {
@@ -176,9 +176,18 @@ function lastTurns(game: Game): PlayerId[] {
   return seatsAfter(game, game.bank!.playerId).slice(0, -1);
 }
 
+const hasFinalRound = ({ targetMode, finalRound }: Settings): boolean =>
+  targetMode === 'threshold' && finalRound;
+
+/** True if banking up to this score ends the game there and then. */
+function winsAtOnce({ settings, phase }: Game, score: number): boolean {
+  if (phase !== 'play' || hasFinalRound(settings)) return false;
+  return settings.targetMode === 'exact' ? score === settings.target : score >= settings.target;
+}
+
 function bankStillWins({ bank, players, settings }: Game): boolean {
   const owner = players.find((p) => p.id === bank?.playerId);
-  return settings.ending === 'finalRound' && !!bank?.winning && !!owner && owner.score >= settings.target;
+  return hasFinalRound(settings) && !!bank?.winning && !!owner && owner.score >= settings.target;
 }
 
 function startFinalRound(game: Game): void {
@@ -228,8 +237,9 @@ function apply(game: Game, event: Request): void {
 function changeSettings(game: Game, changes: Partial<Settings>): void {
   game.latest = { ...game.latest, ...changes };
   if (game.turn.last !== null) return;
-  // A new target or ending can't call off a final round that is already on.
-  if (finalRoundStarting(game) && ('target' in changes || 'ending' in changes)) {
+  // No change to how the game is won can call off a final round that is already on.
+  const winning = ['target', 'targetMode', 'finalRound'].some((key) => key in changes);
+  if (winning && finalRoundStarting(game)) {
     startFinalRound(game);
   }
   game.settings = game.latest;
@@ -368,13 +378,13 @@ function endRegularTurn(game: Game, banked: boolean): void {
     takeStolenPoints(game);
     updatePlayer(game, id, (p) => ({ score: p.score + turn.total, onBoard: true }));
     const { score } = game.players.find((p) => p.id === id)!;
-    if (isExact(game) && score === settings.target) return endGame(game, [id]);
+    if (winsAtOnce(game, score)) return endGame(game, [id]);
     game.bank = {
       playerId: id,
       points: turn.total,
       diceLeft: turn.diceLeft,
       opening,
-      winning: settings.ending === 'finalRound' && score >= settings.target,
+      winning: hasFinalRound(settings) && score >= settings.target,
     };
   } else {
     game.bank = null;
