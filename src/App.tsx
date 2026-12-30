@@ -43,6 +43,15 @@ export function App() {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  /** An import can add presses to the open game, but must not drop any that couldn't be saved. */
+  const onImport = () => {
+    setPeople(loadPeople(store));
+    const stored = loadGame(store);
+    if (stored.status !== 'game' || stored.log.length <= (latest.current?.length ?? 0)) return;
+    latest.current = stored.log;
+    setLog(stored.log);
+  };
+
   const update = (next: EventLog) => {
     if (next === latest.current) return;
     latest.current = next;
@@ -87,7 +96,8 @@ export function App() {
 
   if (history) {
     const playing = log && state?.phase !== 'over' ? log[0]!.at : null;
-    return <HistoryScreen store={store} playing={playing} onClose={() => setHistory(false)} />;
+    const close = () => setHistory(false);
+    return <HistoryScreen store={store} playing={playing} onImport={onImport} onClose={close} />;
   }
   const openHistory = () => setHistory(true);
 
