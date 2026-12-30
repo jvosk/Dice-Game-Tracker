@@ -68,7 +68,13 @@ export interface NewPlayer {
 }
 
 export type EventBody =
-  | { type: 'start'; players: readonly NewPlayer[]; settings: Settings }
+  | {
+      type: 'start';
+      players: readonly NewPlayer[];
+      settings: Settings;
+      /** The rules the game was started under. Missing from the first games, which are version 1. */
+      rulesVersion?: number;
+    }
   | Action
   | { type: 'undo'; undoes: number }
   | { type: 'settings'; changes: Partial<Settings> }
@@ -79,6 +85,13 @@ export type EventBody =
 /** `id` is unique within the log. `at` is milliseconds since the epoch. */
 export type GameEvent = { id: number; at: number } & EventBody;
 export type EventLog = readonly GameEvent[];
+
+/** An event still in effect, with the game on either side of it. */
+export interface Step {
+  event: GameEvent;
+  before: GameState;
+  after: GameState;
+}
 
 export type Phase =
   | 'play'

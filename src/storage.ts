@@ -1,4 +1,4 @@
-import { complete, replay, type EventLog, type Settings } from './rules';
+import { complete, replay, type EventLog, type GameState, type Settings } from './rules';
 
 /**
  * Each game's event log has its own key, named by when it started, so a new
@@ -6,9 +6,10 @@ import { complete, replay, type EventLog, type Settings } from './rules';
  */
 const CURRENT = 'marbles.current';
 const DRAFT = 'marbles.setup';
-const gameKey = (log: EventLog) => `marbles.game.${log[0]!.at}`;
+const GAME = 'marbles.game.';
+const gameKey = (log: EventLog) => `${GAME}${log[0]!.at}`;
 
-export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
 export type Loaded =
   | { status: 'none' }
@@ -26,6 +27,37 @@ export function loadGame(store: () => Store): Loaded {
     return { status: 'game', log };
   } catch {
     return { status: 'unreadable' };
+  }
+}
+
+export interface SavedGame {
+  /** When it started, which also identifies it. */
+  at: number;
+  /** Null if it can't be replayed. It stays stored either way. */
+  game: { log: EventLog; state: GameState } | null;
+}
+
+/** Every game on this phone, newest first. */
+export function listGames(store: () => Store): SavedGame[] {
+  try {
+    const all = store();
+    const keys = Array.from({ length: all.length }, (_, i) => all.key(i)!);
+    return keys
+      .filter((key) => key.startsWith(GAME))
+      .map((key) => ({ at: Number(key.slice(GAME.length)), game: readGame(all.getItem(key)!) }))
+      .sort((a, b) => b.at - a.at);
+  } catch {
+    return [];
+  }
+}
+
+/** One damaged game must not hide the others. */
+function readGame(saved: string): SavedGame['game'] {
+  try {
+    const log = JSON.parse(saved) as EventLog;
+    return { log, state: replay(log) };
+  } catch {
+    return null;
   }
 }
 

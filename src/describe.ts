@@ -21,6 +21,14 @@ export function nameOf(state: GameState, id: PlayerId | null): string {
   return state.players.find((p) => p.id === id)?.name ?? 'Removed player';
 }
 
+/** Who won a finished game. */
+export function winnerText(state: GameState): string {
+  const winners = state.winnerIds.map((id) => nameOf(state, id));
+  return winners.length === 1
+    ? `${winners[0]} wins`
+    : `${new Intl.ListFormat('en').format(winners)} share the win`;
+}
+
 /** Short enough for a button. */
 export const specialLabels: Record<Special, string> = {
   threePairs: '3 pairs',
@@ -203,7 +211,8 @@ export function lastAction(log: EventLog): string {
   return describe(last, replay(log.slice(0, -1)), replay(log));
 }
 
-function describe(event: GameEvent, before: GameState, after: GameState | null): string {
+/** One event in words. `after` is null when it is being undone. */
+export function describe(event: GameEvent, before: GameState, after: GameState | null): string {
   const { turn, tiebreak } = before;
   const name = nameOf(before, before.currentPlayerId);
   switch (event.type) {

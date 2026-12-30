@@ -176,6 +176,15 @@ Plot banked score by turn number, one solid line per player, with busts as an op
 - Tapping a name highlights that player and fades the rest, which matters on a 6" screen.
 - Turn number means each player’s own turn count, so lines align by round. Skipped or late turns leave gaps.
 
+## Match history
+
+Lists every game saved on the phone, newest first, with its result, players and start time. It opens from the setup, result and settings screens. The game being played is left out until it ends or is replaced.
+
+Opening a game shows its rules, scores, score chart and a turn-by-turn log. Nothing can be changed, and an unfinished game can’t be resumed.
+
+- The log lists each turn’s kept dice, result and the score straight after it, with who points were stolen from or given to. Changes to settings and players appear between the turns. Undone presses are left out.
+- A game that can’t be replayed is still listed, but can’t be opened. It stays stored.
+
 ## Tap-as-you-keep keying
 
 Give each meld its own key, identified by what was kept rather than by points. Score and dice count then stay exact, including hot dice, with no key between throws.
@@ -209,7 +218,7 @@ The MVP is a static, offline-capable web page with no server or accounts.
 | Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty |
 | Screen | Player, turn total, dice left, standings, last action, tiebreak |  |
 | Game editing | Rename, add, remove | Manual score edits (TBD) |
-| Stats | Score chart with busts | Luck and decision analysis, timing inference |
+| Stats | Score chart with busts, match history | Luck and decision analysis, timing inference |
 
 Save timestamps and `+` presses from the start, so later analysis works on early games.
 
@@ -242,6 +251,7 @@ Save timestamps and `+` presses from the start, so later analysis works on early
 - A wipe resets only that player’s turns-on-board count.
 - Removing a player leaves a live pool available.
 - Undo after a steal restores both players, and Undo restores a removed player.
+- Games saved under every earlier rules version replay to the same scores and winners.
 - Reloading mid-turn restores the same state.
 
 ## Draft scoping prompt
@@ -307,6 +317,8 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Setting changes during a game | Never rescore earlier turns; a change made mid-turn applies from the next turn; players who want a rescore start a new game |
 | Target lowered during a game | The final round starts only when someone next banks a winning score and keeps it |
 | Target raised during the final round | The final round carries on |
+| Rules version | Saved in each game’s start event. Games without one are version 1. A game from a newer version than the app knows is not opened |
+| Rules changes and old games | Old games keep the results they had, even when the change fixes a scoring bug. The old behaviour is kept for games with a lower version |
 | Manual score edit | Not in the MVP; when added, puts the player on the board |
 | Removing a player | Live pool stays; reordering not supported |
 | Removing the current player mid-turn | Their keyed melds are discarded; the pool stays, even if they had started fresh |
