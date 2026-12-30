@@ -12,7 +12,7 @@ import {
   separate,
 } from '../../src/people';
 import { replay } from '../../src/rules';
-import { saveGame } from '../../src/storage';
+import { loadGame, saveGame } from '../../src/storage';
 import { memory } from './memory';
 
 const names = (people: Parameters<typeof everyone>[0]) => everyone(people).map((p) => p.name);
@@ -93,5 +93,10 @@ describe('who is playing', () => {
     });
     expect(who(renamed)).toEqual(['dan', 'ben', 'cat']);
     expect(who(addUndo(renamed, 4))).toEqual(['ann', 'ben', 'cat']);
+
+    // Saving and loading keeps who they are.
+    const { open } = memory();
+    saveGame(open, renamed);
+    expect(loadGame(open)).toEqual({ status: 'game', log: renamed });
   });
 });

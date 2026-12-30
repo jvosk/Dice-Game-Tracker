@@ -1,3 +1,4 @@
+import { pack, unpack } from './pack';
 import { complete, replay, type EventLog, type GameState, type Settings } from './rules';
 
 /**
@@ -22,7 +23,7 @@ export function loadGame(store: () => Store): Loaded {
     const key = store().getItem(CURRENT);
     const saved = key && store().getItem(key);
     if (!saved) return { status: 'none' };
-    const log = JSON.parse(saved) as EventLog;
+    const log = unpack(saved);
     replay(log);
     return { status: 'game', log };
   } catch {
@@ -37,13 +38,14 @@ export interface SavedGame {
   game: { log: EventLog; state: GameState } | null;
 }
 
+export const gameKeys = (all: Store): string[] =>
+  Array.from({ length: all.length }, (_, i) => all.key(i)!).filter((key) => key.startsWith(GAME));
+
 /** Every game on this phone, newest first. */
 export function listGames(store: () => Store): SavedGame[] {
   try {
     const all = store();
-    const keys = Array.from({ length: all.length }, (_, i) => all.key(i)!);
-    return keys
-      .filter((key) => key.startsWith(GAME))
+    return gameKeys(all)
       .map((key) => ({ at: Number(key.slice(GAME.length)), game: readGame(all.getItem(key)!) }))
       .sort((a, b) => b.at - a.at);
   } catch {
@@ -54,7 +56,7 @@ export function listGames(store: () => Store): SavedGame[] {
 /** One damaged game must not hide the others. */
 function readGame(saved: string): SavedGame['game'] {
   try {
-    const log = JSON.parse(saved) as EventLog;
+    const log = unpack(saved);
     return { log, state: replay(log) };
   } catch {
     return null;
@@ -64,7 +66,7 @@ function readGame(saved: string): SavedGame['game'] {
 /** Returns false if the browser refused, for example because storage is full. */
 export function saveGame(store: () => Store, log: EventLog): boolean {
   try {
-    store().setItem(gameKey(log), JSON.stringify(log));
+    store().setItem(gameKey(log), pack(log));
     store().setItem(CURRENT, gameKey(log));
     return true;
   } catch {

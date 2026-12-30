@@ -1,6 +1,6 @@
 import type { Store } from '../../src/storage';
 
-/** Stands in for localStorage. */
+/** Storage that lasts for one test. */
 export function memory() {
   const data = new Map<string, string>();
   const store: Store = {

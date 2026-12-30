@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pack } from '../../src/pack';
+import type { EventLog } from '../../src/rules';
 import { addPlayers, noSideways, open, press } from './page';
 import version1 from '../unit/rules/saved/version1.json' with { type: 'json' };
 
@@ -8,15 +10,14 @@ const saved = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `test-results/${name}-${page.viewportSize()!.width}.png`, fullPage: true });
 
-/** Saves whole games a day apart, exactly as an older version of the app stored them. */
-async function saveOldGames(page: Page, logs: object[][]) {
+/** Saves whole games a day apart. */
+async function saveGames(page: Page, logs: object[][]) {
+  const games = logs.map((log, day) => {
+    const at = Date.UTC(2026, 11, 1 + day, 20);
+    return [`marbles.game.${at}`, pack([{ ...log[0], at }, ...log.slice(1)] as EventLog)] as const;
+  });
   await page.goto('/');
-  await page.evaluate((logs) => {
-    logs.forEach((log, day) => {
-      const at = Date.UTC(2026, 11, 1 + day, 20);
-      localStorage.setItem(`marbles.game.${at}`, JSON.stringify([{ ...log[0], at }, ...log.slice(1)]));
-    });
-  }, logs);
+  await page.evaluate((games) => games.forEach(([key, game]) => localStorage.setItem(key, game)), games);
 }
 
 test('with no past games, the history says so and leaves the setup alone', async ({ page }) => {
@@ -29,7 +30,7 @@ test('with no past games, the history says so and leaves the setup alone', async
 });
 
 test('games saved before the version stamp are listed, and open without changing', async ({ page }) => {
-  await saveOldGames(page, version1.map(({ log }) => log));
+  await saveGames(page, version1.map(({ log }) => log));
   await page.evaluate(() => localStorage.setItem('marbles.game.1767000000001', '[{"type":'));
   const before = await saved(page);
   await open(page, 'History');
@@ -57,7 +58,7 @@ test('games saved before the version stamp are listed, and open without changing
 });
 
 test('closing a game returns to the same place in the list', async ({ page }) => {
-  await saveOldGames(page, Array.from({ length: 20 }, () => version1[0]!.log));
+  await saveGames(page, Array.from({ length: 20 }, () => version1[0]!.log));
   await open(page, 'History');
   await games(page).nth(15).scrollIntoViewIfNeeded();
   const at = await page.evaluate(() => window.scrollY);

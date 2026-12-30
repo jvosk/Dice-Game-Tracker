@@ -128,6 +128,21 @@ test('a saved player can be tapped in mid-game', async ({ page }) => {
   await open(page, 'Back');
   await press(page, 'Bust', 'Bust');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cat');
-  const log = await page.evaluate(() => localStorage.getItem(localStorage.getItem('marbles.current')!));
-  expect(log).toContain('"person":"cat"');
+
+  // After a reload the app still knows this is Cat, even once the saved name has changed.
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cat');
+  await open(page, 'Settings');
+  await open(page, 'New game');
+  await open(page, 'Edit saved players');
+  await people(page).getByText('Cat', { exact: true }).tap();
+  await page.getByLabel('Name', { exact: true }).fill('Catherine');
+  await page.getByLabel('Name', { exact: true }).press('Enter');
+  await open(page, 'Back');
+  await open(page, 'Back');
+  await open(page, 'Back to the game');
+  await page.reload();
+  await open(page, 'Settings');
+  await open(page, 'New game');
+  await expect(seats(page)).toHaveText(['Ann', 'Ben', 'Catherine']);
 });
