@@ -4,7 +4,8 @@ import { GameScreen } from './GameScreen';
 import { HistoryScreen } from './HistoryScreen';
 import { addRequest, addUndo, startLog } from './log';
 import { mississippiMarbles, replay, type EventLog, type Request, type Settings } from './rules';
-import { enrol, loadPeople, personAt, savePeople, type People, type Seat } from './people';
+import { enrol, loadPeople, merge, personAt, reseat, savePeople } from './people';
+import type { People, Person, Seat } from './people';
 import { ResultScreen } from './ResultScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SetupScreen } from './SetupScreen';
@@ -70,6 +71,14 @@ export function App() {
     if (enrolled.people !== people) changePeople(enrolled.people);
     return enrolled.seats;
   };
+  /** False if the phone refused to save it. */
+  const mergePeople = (id: string, into: Person): boolean => {
+    const left = merge(store, people, id, into);
+    if (!left) return false;
+    setPeople(left);
+    if (latest.current) update(reseat(latest.current, id, into));
+    return true;
+  };
   const start = (names: string[], target: number, chosen: Settings) => {
     update(startLog(seat(names), target, Date.now(), chosen));
     setView('game');
@@ -103,6 +112,7 @@ export function App() {
         store={store}
         people={people}
         onPeople={changePeople}
+        onMerge={mergePeople}
         onChange={(draft) => saveDraft(store, draft)}
         unreadable={!log && loaded.status === 'unreadable'}
         inProgress={!!state && state.phase !== 'over'}

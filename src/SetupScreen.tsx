@@ -14,6 +14,7 @@ interface Props {
   store: () => Store;
   people: People;
   onPeople: (people: People) => void;
+  onMerge: (id: string, into: Person) => boolean;
   unreadable: boolean;
   inProgress: boolean;
   onStart: (names: string[], target: number, rules: Settings) => void;
@@ -23,7 +24,7 @@ interface Props {
 
 export function SetupScreen(props: Props) {
   const { initial, onChange, unreadable, inProgress, onStart, onHistory, onCancel } = props;
-  const { store, people, onPeople } = props;
+  const { store, people, onPeople, onMerge } = props;
   const [names, setNames] = useState(initial.names);
   const [adding, setAdding] = useState(initial.adding);
   const [targetText, setTargetText] = useState(initial.target);
@@ -69,8 +70,14 @@ export function SetupScreen(props: Props) {
       const person = named(people, name);
       return (person && personAt(next, { name, person: person.id })?.name) ?? name;
     });
-    setNames([...new Set(renamed)]);
+    setNames(renamed);
     onPeople(next);
+  };
+  const merge = (id: string, into: Person) => {
+    const old = people.find((p) => p.id === id)!.name;
+    if (!onMerge(id, into)) return false;
+    setNames((all) => [...new Set(all.map((name) => (name === old ? into.name : name)))]);
+    return true;
   };
 
   const changeRules = ({ target, ...changes }: Partial<Settings>) => {
@@ -84,6 +91,7 @@ export function SetupScreen(props: Props) {
         store={store}
         people={people}
         onChange={changePeople}
+        onMerge={merge}
         onClose={() => setEditing(null)}
       />
     );

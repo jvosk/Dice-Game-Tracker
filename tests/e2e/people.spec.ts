@@ -52,13 +52,8 @@ test('saved names are tapped to choose and drop players', async ({ page }) => {
   await expect(seats(page)).toHaveText(['josh', 'Cat', 'Dan', 'Ben']);
 });
 
-test('two spellings can be matched, corrected and separated, leaving old games alone', async ({ page }) => {
+test('merging two names leaves one, everywhere and for good', async ({ page }) => {
   await saveOldGames(page, OLD);
-  const games = () =>
-    page.evaluate(() =>
-      JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith('marbles.game')).sort()),
-    );
-  const before = await games();
   await tap(page, 'Joshua');
   await tap(page, 'Ann');
   await open(page, 'Edit saved players');
@@ -73,30 +68,49 @@ test('two spellings can be matched, corrected and separated, leaving old games a
   const matches = page.getByRole('group', { name: 'Same person as Josh' }).getByRole('button');
   await expect(matches).toHaveText(['Joshua', 'Priyanka']);
   await shot(page, 'people-match');
+
   await matches.first().tap();
+  await expect(page.getByText('This can’t be undone')).toBeVisible();
+  await noSideways(page);
+  await shot(page, 'people-confirm');
+  await open(page, 'Cancel');
+  await matches.first().tap();
+  await open(page, 'Merge');
   // Joshua has played against Priyanka, so now Josh has too.
   await expect(matches).toHaveCount(0);
-  await expect(page.getByLabel('Separate Joshua')).toBeVisible();
-  await noSideways(page);
-  await shot(page, 'people-matched');
   await open(page, 'Back');
-  await expect(people(page).filter({ hasText: 'Also Joshua' })).toHaveCount(1);
+  await expect(people(page)).toHaveText(['Ann', 'Ben', 'Cat', 'Josh', 'Maximilian', 'Priyanka']);
   await shot(page, 'people-list');
   await open(page, 'Back');
   await expect(seats(page)).toHaveText(['Josh', 'Ann']);
-  await expect(saved(page).getByText('Joshua')).toHaveCount(0);
+  await shot(page, 'people-after');
+  await open(page, 'History');
+  await expect(page.getByText('Josh, Ann, Priyanka')).toBeVisible();
+  await shot(page, 'people-history');
+  expect(await page.evaluate(() => JSON.stringify(Object.entries(localStorage)))).not.toMatch(/joshua/i);
+});
 
-  // It lasts, and typing the other spelling finds the same person.
-  await page.getByLabel('Remove Josh').tap();
-  await page.reload();
-  await addPlayers(page, 'joshua');
-  await expect(seats(page)).toHaveText(['Ann', 'Josh']);
+test('merging someone in the game being played updates that game', async ({ page }) => {
+  await saveOldGames(page, OLD);
+  await tap(page, 'Joshua');
+  await tap(page, 'Ann');
+  await open(page, 'Start game');
+  await press(page, '1');
+  await open(page, 'Settings');
+  await open(page, 'New game');
   await open(page, 'Edit saved players');
-  await people(page).getByText('Josh', { exact: true }).tap();
-  await page.getByLabel('Separate Joshua').tap();
+  await people(page).getByText('Maximilian').tap();
+  await page.getByRole('group', { name: 'Same person as Maximilian' }).getByText('Joshua').tap();
+  await open(page, 'Merge');
   await open(page, 'Back');
-  await expect(people(page)).toHaveCount(7);
-  expect(await games()).toBe(before);
+  await open(page, 'Back');
+  await expect(seats(page)).toHaveText(['Maximilian', 'Ann']);
+  await open(page, 'Back to the game');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Maximilian');
+  await press(page, 'Bank');
+  await page.reload();
+  await expect(page.getByTestId('standings')).toContainText('Maximilian');
+  await expect(page.getByTestId('standings')).not.toContainText('Joshua');
 });
 
 test('a player can be left off the list for new games', async ({ page }) => {

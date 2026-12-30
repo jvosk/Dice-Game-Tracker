@@ -1,5 +1,5 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
-import { change, everyone, merge, otherNames, personAt, separate, type People } from './people';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { change, everyone, opponents, type People, type Person } from './people';
 import { Names } from './PlayerPicker';
 import { TextField } from './RulesFields';
 import { listGames, type Store } from './storage';
@@ -8,18 +8,26 @@ interface Props {
   store: () => Store;
   people: People;
   onChange: (people: People) => void;
+  /** Returns false if it couldn't be saved. */
+  onMerge: (id: string, into: Person) => boolean;
   onClose: () => void;
 }
 
-/** The saved players: their names, and which names are the same person. */
-export function PlayersScreen({ store, people, onChange, onClose }: Props) {
+/** The saved players: their names, and merging two that are one person. */
+export function PlayersScreen({ store, people, onChange, onMerge, onClose }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
-  const [tables] = useState(() => listGames(store).map(({ game }) => game?.state.players ?? []));
+  const [merging, setMerging] = useState<Person | null>(null);
+  // Read again after a merge, which changes them.
+  const logs = useMemo(
+    () => listGames(store).flatMap(({ game }) => (game ? [game.log] : [])),
+    [people.length],
+  );
   useLayoutEffect(() => window.scrollTo(0, 0), [openId]);
 
   const show = (id: string | null) => {
     setProblem('');
+    setMerging(null);
     setOpenId(id);
   };
   const all = everyone(people);
@@ -34,35 +42,25 @@ export function PlayersScreen({ store, people, onChange, onClose }: Props) {
             Back
           </button>
         </div>
-        <p class="note">Tap a name to change it, or to match it with another spelling.</p>
+        <p class="note">Tap a name to change it, or to merge it with another name.</p>
         <ul>
-          {all.map(({ id, name, hidden }) => {
-            const others = otherNames(people, id).map((p) => p.name);
-            return (
-              <li key={id}>
-                <button type="button" class="saved" onClick={() => show(id)}>
-                  <strong>{name}</strong>
-                  {others.length > 0 && <span>Also {others.join(', ')}</span>}
-                  {hidden && <span>Not offered for new games</span>}
-                </button>
-              </li>
-            );
-          })}
+          {all.map(({ id, name, hidden }) => (
+            <li key={id}>
+              <button type="button" class="saved" onClick={() => show(id)}>
+                <strong>{name}</strong>
+                {hidden && <span>Not offered for new games</span>}
+              </button>
+            </li>
+          ))}
         </ul>
       </main>
     );
   }
 
   const { id, name, hidden = false } = person;
-  const others = otherNames(people, id);
   // Two people in one game can't be the same person.
-  const opponents = new Set(
-    tables
-      .map((players) => players.map((player) => personAt(people, player)?.id))
-      .filter((ids) => ids.includes(id))
-      .flat(),
-  );
-  const matches = all.filter((p) => p.id !== id && !opponents.has(p.id));
+  const met = opponents(logs, id);
+  const matches = all.filter((p) => p.id !== id && !met.has(p.id));
 
   return (
     <main class="settings">
@@ -100,38 +98,39 @@ export function PlayersScreen({ store, people, onChange, onClose }: Props) {
           />
         </label>
       </section>
-      {others.length > 0 && (
+      {merging ? (
         <section>
-          <h2>Also counted as {name}</h2>
-          <ul>
-            {others.map((other) => (
-              <li key={other.id} class="row">
-                <span>{other.name}</span>
-                <button
-                  type="button"
-                  aria-label={`Separate ${other.name}`}
-                  onClick={() => onChange(separate(people, other.id))}
-                >
-                  Separate
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {matches.length > 0 && (
-        <section>
-          <h2>Same person as {name}?</h2>
-          <p class="note">
-            Tap another name to count both as {name}. Anyone who has played against {name} is left
-            out.
+          <h2>
+            Merge {merging.name} into {name}?
+          </h2>
+          <p>
+            Every saved game will say {name} instead of {merging.name}. This can’t be undone.
           </p>
-          <Names
-            label={`Same person as ${name}`}
-            people={matches}
-            onTap={(other) => onChange(merge(people, other.id, id))}
-          />
+          <button
+            type="button"
+            class="wide bust"
+            onClick={() => {
+              const saved = onMerge(merging.id, person);
+              setProblem(saved ? '' : 'This phone couldn’t save the merge. Try again.');
+              setMerging(null);
+            }}
+          >
+            Merge
+          </button>
+          <button type="button" class="wide" onClick={() => setMerging(null)}>
+            Cancel
+          </button>
         </section>
+      ) : (
+        matches.length > 0 && (
+          <section>
+            <h2>Same person as {name}?</h2>
+            <p class="note">
+              Tap a name to merge it into {name}. Anyone who has played against {name} is left out.
+            </p>
+            <Names label={`Same person as ${name}`} people={matches} onTap={setMerging} />
+          </section>
+        )
       )}
     </main>
   );

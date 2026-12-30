@@ -445,12 +445,6 @@ select {
   text-align: right;
 }
 
-.settings .row button {
-  flex: none;
-  padding: 2px 14px;
-  font-size: 16px;
-}
-
 .special span:first-child {
   flex: 1;
 }
