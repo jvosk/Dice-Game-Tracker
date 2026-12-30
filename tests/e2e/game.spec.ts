@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { key, keypad, noSideways, open, press } from './page';
+import type { EventBody, Face } from '../../src/rules';
+import { addToGame, key, keypad, noSideways, open, press } from './page';
 
 const player = (page: Page, seat: number) => page.getByLabel(`Player ${seat}`, { exact: true });
 const row = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
@@ -23,6 +24,11 @@ async function expectFits(page: Page) {
   expect(buttons).toHaveLength(15);
   for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
 }
+
+const triple = (face: number): EventBody => ({
+  type: 'meld',
+  meld: { kind: 'triple', face: face as Face },
+});
 
 async function newGame(page: Page) {
   await open(page, 'Settings');
@@ -368,26 +374,15 @@ test('house rules carry over to a new game, and can be reset', async ({ page }) 
 test('a long game with a tiebreak still fits the chart screen', async ({ page }) => {
   const names = ['Annabelle-Josephine X', 'Ben', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal'];
   await start(page, names);
-  // Written straight to storage, because tapping this many turns takes too long.
-  await page.evaluate(() => {
-    const at = localStorage.getItem('marbles.current')!;
-    const log = JSON.parse(localStorage.getItem(at)!);
-    const add = (body: object) => log.push({ id: log.length + 1, at: 1, ...body });
-    const meld = (face: number) => add({ type: 'meld', meld: { kind: 'triple', face } });
-    for (let turn = 0; turn < 8 * 19; turn++) {
-      const seat = turn % 8;
-      const round = Math.floor(turn / 8);
-      if ((seat * 3 + round * 5) % 7 < 2 && seat > 1) {
-        meld(((turn * 5) % 4) + 3);
-        add({ type: 'bust' });
-        continue;
-      }
-      meld(seat < 2 ? 6 : ((turn * 7) % 4) + 3);
-      add({ type: 'bank' });
+  const turns = Array.from({ length: 8 * 19 }, (_, turn): EventBody[] => {
+    const seat = turn % 8;
+    const round = Math.floor(turn / 8);
+    if ((seat * 3 + round * 5) % 7 < 2 && seat > 1) {
+      return [triple(((turn * 5) % 4) + 3), { type: 'bust' }];
     }
-    localStorage.setItem(at, JSON.stringify(log));
+    return [triple(seat < 2 ? 6 : ((turn * 7) % 4) + 3), { type: 'bank' }];
   });
-  await page.reload();
+  await addToGame(page, turns.flat());
   await press(page, 'Pass');
   await expect(page.getByTestId('banner')).toBeVisible();
   await press(page, '666', '1', 'Bank', '666', 'Bust');
@@ -400,23 +395,13 @@ test('a long game with a tiebreak still fits the chart screen', async ({ page })
 
 const TEN = ['Annabelle-Josephine X', 'Ben', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo'];
 
-/** Plays whole rounds, straight into storage because tapping them takes too long. */
+/** Plays whole rounds. */
 async function playRounds(page: Page, players: number, rounds: number) {
-  await page.evaluate(
-    ([players, rounds]) => {
-      const at = localStorage.getItem('marbles.current')!;
-      const log = JSON.parse(localStorage.getItem(at)!);
-      const add = (body: object) => log.push({ id: log.length + 1, at: 1, ...body });
-      for (let turn = 0; turn < players! * rounds!; turn++) {
-        const face = ((turn * 5 + Math.floor(turn / players!)) % 4) + 3;
-        add({ type: 'meld', meld: { kind: 'triple', face } });
-        add({ type: (turn * 3) % 7 < 2 ? 'bust' : 'bank' });
-      }
-      localStorage.setItem(at, JSON.stringify(log));
-    },
-    [players, rounds],
-  );
-  await page.reload();
+  const turns = Array.from({ length: players * rounds }, (_, turn): EventBody[] => [
+    triple(((turn * 5 + Math.floor(turn / players)) % 4) + 3),
+    { type: (turn * 3) % 7 < 2 ? 'bust' : 'bank' },
+  ]);
+  await addToGame(page, turns.flat());
 }
 
 for (const count of [3, 5, 6, 10]) {

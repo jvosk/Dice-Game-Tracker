@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addRequest, addUndo, nextPlayerId, startLog } from '../../src/log';
 import { listGames, loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
-
-function memory() {
-  const data = new Map<string, string>();
-  const store: Store = {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => void data.set(key, value),
-    removeItem: (key) => void data.delete(key),
-    key: (index) => [...data.keys()][index] ?? null,
-    get length() {
-      return data.size;
-    },
-  };
-  return { data, open: () => store };
-}
+import { memory } from './memory';
 
 describe('the log', () => {
   const log = startLog(['Ann', 'Ben'], 5_000, 1);
