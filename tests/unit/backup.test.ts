@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { makeBackup, RefusedBackup, restoreBackup } from '../../src/backup';
 import { addRequest, addUndo, startLog } from '../../src/log';
-import { pack } from '../../src/pack';
+import { pack, unpack } from '../../src/pack';
 import { RULES_VERSION, type EventLog } from '../../src/rules';
+import { loadPeople, merge, savePeople, type Person } from '../../src/people';
 import { saveGame, type Store } from '../../src/storage';
 import { memory } from './memory';
 import version1 from './rules/saved/version1.json' with { type: 'json' };
 
 const none = { added: 0, extended: 0, same: 0, different: 0 };
-const game = (at: number) => startLog(['Ann', 'Ben'], 5_000, at);
+const game = (at: number) => startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, at);
 const bust = (log: EventLog) => addRequest(log, log.at(-1)!.at + 1, { type: 'bust' });
 
 /** A phone with these games on it. */
 function phone(...logs: EventLog[]) {
   const memo = memory();
   for (const log of logs) saveGame(memo.open, log);
-  return { ...memo, games: () => new Map([...memo.data].filter(([key]) => key !== 'marbles.current')) };
+  // The app does this when it opens.
+  loadPeople(memo.open);
+  return { ...memo, games: () => new Map([...memo.data].filter(([key]) => key.startsWith('marbles.game.'))) };
 }
 const fileOf = (...logs: EventLog[]) => makeBackup(phone(...logs).open).text;
 
@@ -86,14 +89,81 @@ describe('a game that is already here', () => {
   });
 });
 
+describe('saved players', () => {
+  const ann = { id: 'ann', name: 'Ann' };
+  const ben = { id: 'ben', name: 'Ben' };
+  const seats = (...people: Person[]) => people.map(({ id, name }) => ({ name, person: id }));
+  const played = (at: number, ...people: Person[]) => startLog(seats(...people), 5_000, at);
+  const withPeople = (people: Person[], ...logs: EventLog[]) => {
+    const made = phone(...logs);
+    savePeople(made.open, people);
+    return made;
+  };
+  const playersOf = (saved: string) => {
+    const start = unpack(saved)[0]!;
+    return start.type === 'start' ? start.players.map(({ name, person }) => [name, person]) : null;
+  };
+
+  it('come back on an empty phone, with changed names, hidden ones and those with no games', () => {
+    const people = [{ ...ann, name: 'Annie' }, { ...ben, hidden: true }, { id: 'cat', name: 'Cat' }];
+    const from = withPeople(people, played(1, ann, ben));
+    const to = phone();
+    restoreBackup(to.open, makeBackup(from.open).text);
+    expect(loadPeople(to.open)).toEqual(people);
+    expect(to.games()).toEqual(from.games());
+  });
+
+  it('who are here already stay as they are', () => {
+    const to = withPeople([{ ...ann, name: 'Annie' }, ben], played(1, ann, ben));
+    const from = withPeople([ann, { ...ben, hidden: true }], played(2, ann, ben));
+    restoreBackup(to.open, makeBackup(from.open).text);
+    expect(loadPeople(to.open)).toEqual([{ ...ann, name: 'Annie' }, ben]);
+  });
+
+  it('with a name that is taken here get that person’s places', () => {
+    const other = { id: 'anne', name: 'ANN' };
+    const to = withPeople([ann, ben], played(1, ann, ben));
+    const from = withPeople([other, ben], played(2, other, ben));
+    restoreBackup(to.open, makeBackup(from.open).text);
+    expect(loadPeople(to.open)).toEqual([ann, ben]);
+    expect(playersOf(to.data.get('marbles.game.2')!)).toEqual([['Ann', 'ann'], ['Ben', 'ben']]);
+  });
+
+  it('are never put in two places in one game', () => {
+    const second = { id: 'ann 2', name: 'Ann K' };
+    const to = withPeople([{ ...ann, name: 'Ann K' }, ben], played(1, ann, ben));
+    const from = withPeople([ann, second], played(2, ann, second));
+    restoreBackup(to.open, makeBackup(from.open).text);
+    expect(loadPeople(to.open)).toEqual([{ ...ann, name: 'Ann K' }, ben, { ...second, name: 'Ann K 2' }]);
+    expect(playersOf(to.data.get('marbles.game.2')!)).toEqual([['Ann', 'ann'], ['Ann K', 'ann 2']]);
+  });
+
+  it('who were merged here don’t come back from an older backup', () => {
+    const old = { id: 'annie', name: 'Annie' };
+    const to = withPeople([ann, old, ben], played(1, ann, ben), played(2, old, ben));
+    const { text } = makeBackup(to.open);
+    merge(to.open, loadPeople(to.open), 'annie', ann);
+    const before = new Map(to.data);
+    expect(restoreBackup(to.open, text)).toEqual({ ...none, same: 2 });
+    expect(to.data).toEqual(before);
+  });
+
+  it('are found in the games if the list misses them', () => {
+    const to = phone();
+    restoreBackup(to.open, JSON.stringify({ marblesBackup: 1, games: [pack(game(1))], people: [] }));
+    expect(loadPeople(to.open)).toEqual([ann, ben]);
+  });
+});
+
 describe('a refused import changes nothing', () => {
-  const file = (...games: unknown[]) => JSON.stringify({ marblesBackup: 1, games });
+  const file = (...games: unknown[]) => JSON.stringify({ marblesBackup: 1, games, people: [] });
   const start = game(2)[0]!;
   const bad: [string, string][] = [
     ['not JSON', 'hello'],
     ['cut short', fileOf(game(2)).slice(0, -5)],
     ['other JSON', '[]'],
     ['null', 'null'],
+    ['damaged players', JSON.stringify({ marblesBackup: 1, games: [], people: [{ id: 'ann' }] })],
     ['a newer format', '{"marblesBackup":2,"games":[]}'],
     ['a damaged game after a good one', file(pack(game(2)), '{"start":')],
     ['a game that isn’t text', file(7)],

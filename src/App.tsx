@@ -45,6 +45,7 @@ export function App() {
 
   /** An import can add presses to the open game, but must not drop any that couldn't be saved. */
   const onImport = () => {
+    setPeople(loadPeople(store));
     const stored = loadGame(store);
     if (stored.status !== 'game' || stored.log.length <= (latest.current?.length ?? 0)) return;
     latest.current = stored.log;

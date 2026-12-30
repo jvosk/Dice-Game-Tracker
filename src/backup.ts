@@ -1,10 +1,12 @@
 import { pack, unpack } from './pack';
+import { adopt, isPeople, loadPeople, PEOPLE, seated, type People } from './people';
 import { replay, type EventLog } from './rules';
 import { gameKey, gameKeys, type Store } from './storage';
 
 /**
- * A backup file is JSON: { marblesBackup, games }. `marblesBackup` is the version
- * of this format, and each game is the packed text that `pack` makes.
+ * A backup file is JSON: { marblesBackup, games, people }. `marblesBackup` is the
+ * version of this format, each game is the packed text that `pack` makes, and
+ * `people` is the list of saved players.
  */
 const VERSION = 1;
 const LAST_DATE = 8.64e15;
@@ -28,7 +30,7 @@ export function makeBackup(store: () => Store): Backup {
     }
   });
   return {
-    text: JSON.stringify({ marblesBackup: VERSION, games }),
+    text: JSON.stringify({ marblesBackup: VERSION, games, people: loadPeople(store) }),
     games: games.length,
     leftOut: saved.length - games.length,
   };
@@ -49,24 +51,32 @@ export interface Restored {
 export class RefusedBackup extends Error {}
 
 /**
- * Adds a backup's games to the ones here. No press saved here is ever lost, and
- * it's all or nothing: if anything is wrong, it throws and nothing has changed.
+ * Adds a backup's games and players to the ones here. No press saved here is ever
+ * lost, and it's all or nothing: if anything is wrong, it throws and nothing has changed.
  */
 export function restoreBackup(store: () => Store, text: string): Restored {
-  const logs = readBackup(text);
+  const file = readBackup(text);
   const count: Restored = { added: 0, extended: 0, same: 0, different: 0 };
   const undo: (() => void)[] = [];
   try {
     const all = store();
-    for (const log of logs) {
-      const key = gameKey(log);
-      const here = all.getItem(key);
+    const write = (key: string, value: string) => {
+      const before = all.getItem(key);
+      undo.unshift(() => (before === null ? all.removeItem(key) : all.setItem(key, before)));
+      all.setItem(key, value);
+    };
+
+    const news: EventLog[] = [];
+    for (const log of file.games) {
+      const here = all.getItem(gameKey(log));
       const { outcome, save } = here === null ? { outcome: 'added' as const, save: log } : combine(here, log);
       count[outcome]++;
-      if (!save) continue;
-      undo.unshift(() => (here === null ? all.removeItem(key) : all.setItem(key, here)));
-      all.setItem(key, pack(save));
+      if (save) news.push(save);
     }
+    const here = loadPeople(store);
+    const { people, games } = adopt(here, newcomers(file, news), news);
+    for (const log of games) write(gameKey(log), pack(log));
+    if (people !== here) write(PEOPLE, JSON.stringify(people));
   } catch {
     for (const step of undo) step();
     throw new RefusedBackup('This phone couldn’t save the games. Its storage may be full.');
@@ -74,20 +84,40 @@ export function restoreBackup(store: () => Store, text: string): Restored {
   return count;
 }
 
-function readBackup(text: string): EventLog[] {
+/**
+ * Who may need adding. Not someone whose games are all here already: they were
+ * merged into another player here, and would come back as a name nobody uses.
+ */
+function newcomers({ games, people }: BackupFile, news: readonly EventLog[]): People {
+  const playing = seated(news.map(replay));
+  const ids = new Set(playing.map((p) => p.id));
+  const inFile = new Set(seated(games.map(replay)).map((p) => p.id));
+  const listed = new Set(people.map((p) => p.id));
+  return [
+    ...people.filter((p) => ids.has(p.id) || !inFile.has(p.id)),
+    ...playing.filter((p) => !listed.has(p.id)),
+  ];
+}
+
+interface BackupFile {
+  games: EventLog[];
+  people: People;
+}
+
+function readBackup(text: string): BackupFile {
   let file;
   try {
     file = JSON.parse(text);
   } catch {
     // Reported below, like any other file that isn't a backup.
   }
-  if (typeof file?.marblesBackup !== 'number' || !Array.isArray(file.games)) {
-    throw new RefusedBackup('That file isn’t a Marbles backup, or it is damaged.');
-  }
-  if (file.marblesBackup > VERSION) {
+  if (file?.marblesBackup > VERSION) {
     throw new RefusedBackup('That backup is from a newer version of the app. Update this one first.');
   }
-  return file.games.map((game: string, i: number) => {
+  if (file?.marblesBackup !== VERSION || !Array.isArray(file.games) || !isPeople(file.people)) {
+    throw new RefusedBackup('That file isn’t a Marbles backup, or it is damaged.');
+  }
+  const games = file.games.map((game: string, i: number) => {
     try {
       return open(game);
     } catch {
@@ -96,6 +126,7 @@ function readBackup(text: string): EventLog[] {
       );
     }
   });
+  return { games, people: file.people };
 }
 
 /** Throws unless the game can be replayed and shown in the history. */

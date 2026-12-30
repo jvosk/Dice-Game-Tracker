@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { noSideways, open, press } from './page';
+import { addPlayers, noSideways, open, press, seats } from './page';
 
 const games = (page: Page) => page.locator('.saved');
 const saved = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
@@ -29,8 +29,7 @@ test('games move to another phone through a file, and a bad file changes nothing
   await open(page, 'Export games');
   await expect(page.getByRole('status')).toHaveText('There are no games to export.');
   await open(page, 'Back');
-  await page.getByLabel('Player 1', { exact: true }).fill('Ann');
-  await page.getByLabel('Player 2', { exact: true }).fill('Ben');
+  await addPlayers(page, 'Ann', 'Ben');
   await page.getByLabel('Points to win').fill('1000');
   await open(page, 'Start game');
   await press(page, 'Straight', 'Bank', 'Bust');
@@ -62,13 +61,18 @@ test('games move to another phone through a file, and a bad file changes nothing
   await noSideways(second);
   await shot(second, 'refused');
   expect(await saved(second)).toBe(before);
+
+  // The players came too, ready to tap.
+  await open(second, 'Back');
+  await open(second, 'Ben');
+  await open(second, 'Ann');
+  await expect(seats(second)).toHaveText(['Ben', 'Ann']);
   await other.close();
 });
 
 test('an import that takes the open game further is followed, and play goes on from there', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Player 1', { exact: true }).fill('Ann');
-  await page.getByLabel('Player 2', { exact: true }).fill('Ben');
+  await addPlayers(page, 'Ann', 'Ben');
   await open(page, 'Start game');
   const early = await page.evaluate(() => Object.entries(localStorage));
   await press(page, 'Straight');
