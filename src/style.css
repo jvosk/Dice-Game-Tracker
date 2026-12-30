@@ -796,7 +796,6 @@ select {
 /* Stats */
 
 .stats {
-  position: relative;
   width: 100%;
   border-collapse: separate;
   border-spacing: 0 8px;
@@ -821,20 +820,15 @@ select {
 
 .stats tbody tr {
   position: relative;
-  background: var(--panel);
+  z-index: 0;
 }
 
 .stats td {
   padding: 0 0 0 14px;
 }
 
-.stats tr > :first-child {
-  border-radius: 10px 0 0 10px;
-}
-
 .stats tr > :last-child {
   padding-right: 12px;
-  border-radius: 0 10px 10px 0;
 }
 
 .stats button {
@@ -849,12 +843,18 @@ select {
   white-space: nowrap;
 }
 
-/* The whole row can be tapped. */
+/* The whole row looks like the button, and can be tapped. */
+.stats button::before,
 .stats button::after {
   position: absolute;
   inset: 0;
   border-radius: 10px;
   content: '';
+}
+
+.stats button::before {
+  z-index: -1;
+  background: var(--panel);
 }
 
 .trends {
