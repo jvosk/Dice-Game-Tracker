@@ -42,6 +42,34 @@ describe('the chance of winning', () => {
     expect(gain('1 *', '7 7 7 7')).toBeGreaterThan(gain('7 7 7 7', '1 *') + 0.01);
   });
 
+  /** Chances with these scores, everyone open, and the first player to throw. */
+  const between = (scores: number[], changes: Partial<Settings> = {}, last = false) => {
+    const { state } = new Game(changes, scores.map((_, i) => `p${i}`));
+    const players = state.players.map((p, i) => ({
+      ...p,
+      score: scores[i]!,
+      onBoard: true,
+      turnsOnBoard: 5,
+    }));
+    const final = last ? { phase: 'finalRound' as const, lastTurnsDue: ['p0'] } : {};
+    return forecastFor(rules(changes)).start({ ...state, players, ...final });
+  };
+
+  it('is not too sure of a leader whose banks can be stolen', () => {
+    // The leader won 71% of 2,600 simulated games from here, and 83% is the estimate without steals.
+    const [leader] = between([10_000, 8_000, 8_000]);
+    expect(leader).toBeGreaterThan(0.68);
+    expect(leader).toBeLessThan(0.74);
+    expect(between([10_000, 8_000, 8_000], { leftoverDice: 'none' })[0]).toBeGreaterThan(0.8);
+  });
+
+  it('expects a lead taken in the last turn to be stolen back about half the time', () => {
+    const safe = between([10_500, 11_200], { leftoverDice: 'none' }, true)[0]!;
+    const stolen = between([10_500, 11_200], {}, true)[0]!;
+    expect(stolen / safe).toBeGreaterThan(0.4);
+    expect(stolen / safe).toBeLessThan(0.6);
+  });
+
   it('knows that a throw which could go over an exact target must be banked', () => {
     const exact = { ...exactWelfare, target: 2_050, fourTwosWipe: false };
     // 50 short: only a single 5, with nothing better beside it, lands on the target.
