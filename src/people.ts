@@ -1,4 +1,4 @@
-import { steps, type EventLog, type GameState, type NewPlayer } from './rules';
+import { replay, steps, type EventLog, type GameState, type NewPlayer } from './rules';
 import { listGames, resaveGame, type Store } from './storage';
 
 /**
@@ -59,22 +59,47 @@ export function enrol(people: People, names: readonly string[]): { people: Peopl
 export const change = (people: People, id: string, changes: Partial<Person>): People =>
   people.map((p) => (p.id === id ? { ...p, ...changes } : p));
 
-/** The ids of everyone who has been in a game with this person, at another place. */
+/**
+ * The ids of everyone who took part in a game: those still in it, and those
+ * removed after taking a turn. A place given to someone else is only theirs, so
+ * a name that was corrected doesn't count.
+ */
+function playersIn(log: EventLog): string[] {
+  const removed = steps(log).flatMap(({ event, before }) => {
+    if (event.type !== 'removePlayer') return [];
+    if (!before.turns.some((turn) => turn.playerId === event.playerId)) return [];
+    return before.players.filter((p) => p.id === event.playerId);
+  });
+  return [...replay(log).players, ...removed].map(seatId);
+}
+
+/** Whether this person has taken part in any of these games. */
+export const hasPlayed = (logs: readonly EventLog[], id: string): boolean =>
+  logs.some((log) => playersIn(log).includes(id));
+
+/** The ids of everyone who has been in a game with this person. */
 export function opponents(logs: readonly EventLog[], id: string): Set<string> {
-  const met = new Set<string>();
-  for (const log of logs) {
-    const start = log[0]!;
-    const seats = start.type === 'start' ? start.players.map((p) => [p.id, seatId(p)] as const) : [];
-    // Undone events are left out, so tapping the wrong name by mistake doesn't count.
-    for (const { event } of steps(log)) {
-      if (event.type === 'addPlayer') seats.push([event.player.id, seatId(event.player)]);
-      if (event.type === 'renamePlayer') seats.push([event.playerId, seatId(event)]);
-    }
-    for (const [place, person] of seats) {
-      if (seats.some(([other, who]) => who === id && other !== place)) met.add(person);
-    }
-  }
-  return met;
+  const games = logs.map(playersIn).filter((ids) => ids.includes(id));
+  return new Set(games.flat().filter((other) => other !== id));
+}
+
+/**
+ * Keeps names typed by mistake off the list. Of the people in `added`, those in
+ * the open game stay, or come back after an undo. The others go unless they have played.
+ */
+export function tidy(
+  people: People,
+  added: ReadonlyMap<string, Person>,
+  logs: readonly EventLog[],
+  open: GameState,
+): People {
+  const here = new Set(open.players.map(seatId));
+  const back = [...added.values()].filter(
+    (p) => here.has(p.id) && !people.some((q) => q.id === p.id) && !named(people, p.name),
+  );
+  const gone = people.filter((p) => added.has(p.id) && !here.has(p.id) && !hasPlayed(logs, p.id));
+  if (!back.length && !gone.length) return people;
+  return [...people.filter((p) => !gone.includes(p)), ...back];
 }
 
 /** The same game, with one person's places given to another. Presses and scores don't change. */

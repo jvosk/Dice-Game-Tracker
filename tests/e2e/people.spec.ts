@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { pack } from '../../src/pack';
 import { mississippiMarbles } from '../../src/rules';
-import { addPlayers, noSideways, open, press, seats } from './page';
+import { addPlayers, addToGame, noSideways, open, press, seats } from './page';
 
 const saved = (page: Page) => page.getByRole('group', { name: 'Saved players' }).getByRole('button');
 const tap = (page: Page, name: string) => saved(page).getByText(name, { exact: true }).tap();
@@ -160,4 +160,64 @@ test('a saved player can be tapped in mid-game', async ({ page }) => {
   await open(page, 'Settings');
   await open(page, 'New game');
   await expect(seats(page)).toHaveText(['Ann', 'Ben', 'Catherine']);
+});
+
+test('a typo corrected during a game leaves no name behind', async ({ page }) => {
+  await page.goto('/');
+  await addPlayers(page, 'Jsoh', 'Ann');
+  await open(page, 'Start game');
+  await open(page, 'Settings');
+  const jsoh = page.getByLabel('Name of Jsoh');
+  await jsoh.fill('Josh');
+  await jsoh.press('Enter');
+  await expect(page.getByLabel('Name of Josh')).toBeVisible();
+  await expect(saved(page)).toHaveCount(0);
+
+  // Removed and typed again, instead of renamed.
+  await addPlayers(page, 'Bne');
+  await page.getByLabel('Remove Bne').tap();
+  await addPlayers(page, 'Ben');
+  await expect(saved(page)).toHaveCount(0);
+
+  // An undone name is only forgotten until it is typed again.
+  await addPlayers(page, 'Cta');
+  await open(page, 'Undo');
+  await expect(saved(page)).toHaveCount(0);
+  await open(page, 'New game');
+  await expect(saved(page)).toHaveText(['Ann', 'Ben', 'Josh']);
+});
+
+test('a leftover name can be deleted, or merged with someone from the same game', async ({ page }) => {
+  await page.goto('/');
+  await addPlayers(page, 'Jsoh', 'Ann');
+  await open(page, 'Start game');
+  // As an older version left it: replaced by Josh in a new place, but still on the list.
+  await addToGame(page, [
+    { type: 'addPlayer', player: { id: 'p3', name: 'Josh', person: 'josh' } },
+    { type: 'removePlayer', playerId: 'p1' },
+  ]);
+  await page.evaluate(() => {
+    const list = ['Jsoh', 'Ann', 'Josh', 'Asdf'].map((name) => ({ id: name.toLowerCase(), name }));
+    localStorage.setItem('marbles.people', JSON.stringify(list));
+  });
+  await page.reload();
+  await open(page, 'Settings');
+  await open(page, 'New game');
+  await open(page, 'Edit saved players');
+
+  await people(page).getByText('Ann').tap();
+  await expect(page.getByRole('button', { name: 'Delete Ann' })).toHaveCount(0);
+  await open(page, 'Back');
+  await people(page).getByText('Asdf').tap();
+  await noSideways(page);
+  await shot(page, 'people-delete');
+  await open(page, 'Delete Asdf');
+  await expect(people(page)).toHaveText(['Ann', 'Josh', 'Jsoh']);
+  await people(page).getByText('Josh').tap();
+  await page.getByRole('group', { name: 'Same person as Josh' }).getByText('Jsoh').tap();
+  await open(page, 'Merge');
+  await open(page, 'Back');
+  await expect(people(page)).toHaveText(['Ann', 'Josh']);
+  await page.reload();
+  await expect(saved(page)).toHaveText(['Ann', 'Josh']);
 });

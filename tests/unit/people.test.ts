@@ -6,9 +6,11 @@ import {
   everyone,
   loadPeople,
   merge,
+  hasPlayed,
   opponents,
   personAt,
   reseat,
+  tidy,
 } from '../../src/people';
 import { replay } from '../../src/rules';
 import { listGames, loadGame, saveGame } from '../../src/storage';
@@ -136,10 +138,35 @@ describe('merging two people', () => {
     expect([...opponents([joined], 'ann')].sort()).toEqual(['cat', 'joshua']);
     expect([...opponents([addUndo(joined, 3)], 'ann')]).toEqual(['joshua']);
     const gone = addRequest(joined, 3, { type: 'removePlayer', playerId: 'p3' });
-    expect(opponents([gone], 'cat').has('ann')).toBe(true);
+    expect(opponents([gone], 'cat').has('ann')).toBe(false);
+    const turns = [2, 3, 4].reduce((log, at) => addRequest(log, at + 1, { type: 'bust' }), joined);
+    const left = addRequest(turns, 9, { type: 'removePlayer', playerId: 'p3' });
+    expect([...opponents([left], 'cat')].sort()).toEqual(['ann', 'joshua']);
     // A corrected spelling is the same place, so the two can be merged.
     const typo = addRequest(old, 2, { type: 'renamePlayer', playerId: 'p1', name: 'Josh', person: 'josh' });
     expect(opponents([typo], 'joshua').has('josh')).toBe(false);
     expect(turnLog(reseat(typo, 'joshua', { id: 'josh', name: 'Josh' }))).toEqual([]);
+  });
+});
+
+describe('a name typed by mistake', () => {
+  const ann = { id: 'ann', name: 'Ann' };
+  const typo = { id: 'jsoh', name: 'Jsoh' };
+  const added = new Map([[typo.id, typo]]);
+  const log = startLog([{ name: 'Jsoh', person: 'jsoh' }, { name: 'Ann', person: 'ann' }], 5_000, 1);
+  const fixed = addRequest(log, 2, { type: 'renamePlayer', playerId: 'p1', name: 'Josh', person: 'josh' });
+
+  it('goes once corrected, and comes back with an undo', () => {
+    expect(tidy([ann, typo], added, [log], replay(log))).toEqual([ann, typo]);
+    const left = tidy([ann, typo], added, [fixed], replay(fixed));
+    expect(left).toEqual([ann]);
+    const undone = addUndo(fixed, 3);
+    expect(tidy(left, added, [undone], replay(undone))).toEqual([ann, typo]);
+  });
+
+  it('stays if they are in another game, or were already on the list', () => {
+    expect(hasPlayed([fixed], 'jsoh')).toBe(false);
+    expect(tidy([ann, typo], added, [fixed, log], replay(fixed))).toEqual([ann, typo]);
+    expect(tidy([ann, typo], new Map(), [fixed], replay(fixed))).toEqual([ann, typo]);
   });
 });

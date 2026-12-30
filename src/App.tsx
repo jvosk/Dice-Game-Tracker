@@ -3,13 +3,13 @@ import { ChartScreen } from './ChartScreen';
 import { GameScreen } from './GameScreen';
 import { HistoryScreen } from './HistoryScreen';
 import { addRequest, addUndo, startLog } from './log';
-import { mississippiMarbles, replay, type EventLog, type Request, type Settings } from './rules';
-import { enrol, loadPeople, merge, personAt, reseat, savePeople } from './people';
+import { mississippiMarbles, replay, undoTarget, type EventLog, type Request, type Settings } from './rules';
+import { enrol, loadPeople, merge, personAt, reseat, savePeople, tidy } from './people';
 import type { People, Person, Seat } from './people';
 import { ResultScreen } from './ResultScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SetupScreen } from './SetupScreen';
-import { loadDraft, loadGame, saveDraft, saveGame } from './storage';
+import { listGames, loadDraft, loadGame, saveDraft, saveGame } from './storage';
 import { keepAwake } from './wakeLock';
 
 // A function, because just reading localStorage throws when it is blocked.
@@ -20,7 +20,15 @@ export function App() {
   const [log, setLog] = useState<EventLog | null>(loaded.status === 'game' ? loaded.log : null);
   // Two quick taps can land before a redraw, so presses read the log from here.
   const latest = useRef(log);
-  const [people, setPeople] = useState(() => loadPeople(store));
+  const [people, showPeople] = useState(() => loadPeople(store));
+  // Read from here for the same reason, since adding a player also saves their name.
+  const latestPeople = useRef(people);
+  const setPeople = (next: People) => {
+    latestPeople.current = next;
+    showPeople(next);
+  };
+  /** Names first typed since the app was opened, which may yet turn out to be typos. */
+  const added = useRef(new Map<string, Person>());
   const [settingUp, setSettingUp] = useState(() => loadDraft(store) !== null);
   const [view, setView] = useState<'game' | 'chart' | 'settings'>('game');
   // Opens over any other screen, which is back as it was when this closes.
@@ -58,12 +66,25 @@ export function App() {
     setLog(next);
     setSaved(saveGame(store, next));
   };
+  /** After a player is renamed, removed or undone, their name may never have been needed. */
+  const tidyPeople = () => {
+    if (!added.current.size) return;
+    const logs = listGames(store).flatMap(({ game }) => (game ? [game.log] : []));
+    const next = tidy(latestPeople.current, added.current, logs, replay(latest.current!));
+    if (next !== latestPeople.current) changePeople(next);
+  };
   const press = (request: Request) => {
     update(addRequest(latest.current!, Date.now(), request));
+    if (request.type === 'renamePlayer' || request.type === 'removePlayer') tidyPeople();
     // Removing players can end the game, which leaves nothing to set.
     if (replay(latest.current!).phase === 'over') setView('game');
   };
-  const undo = () => update(addUndo(latest.current!, Date.now()));
+  const undo = () => {
+    const undoes = undoTarget(latest.current!);
+    const undone = latest.current!.find((event) => event.id === undoes);
+    update(addUndo(latest.current!, Date.now()));
+    if (undone && /Player$/.test(undone.type)) tidyPeople();
+  };
   // House rules carry over to the next game, like the names and the target.
   const rules = state?.nextSettings ?? state?.settings ?? mississippiMarbles;
   const closeSetup = () => {
@@ -72,12 +93,14 @@ export function App() {
   };
   const changePeople = (next: People) => {
     setPeople(next);
-    setSaved(savePeople(store, next));
+    if (!savePeople(store, next)) setSaved(false);
   };
   /** Finds these names on the saved list, adding any new ones. */
   const seat = (names: readonly string[]): Seat[] => {
-    const enrolled = enrol(people, names);
-    if (enrolled.people !== people) changePeople(enrolled.people);
+    const before = latestPeople.current;
+    const enrolled = enrol(before, names);
+    for (const person of enrolled.people.slice(before.length)) added.current.set(person.id, person);
+    if (enrolled.people !== before) changePeople(enrolled.people);
     return enrolled.seats;
   };
   /** False if the phone refused to save it. */

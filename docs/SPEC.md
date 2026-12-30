@@ -184,6 +184,8 @@ Everyone who plays is saved on the phone. Setup and the in-game settings offer t
 - The first time, the list is made from the names in the saved games.
 - “Edit saved players” on the setup screen changes a name, stops offering it for new games, or merges two names that are the same person.
 - A merge is permanent, and asks first. The old name is replaced in every saved game and removed from the list, and a new person can use it later. Presses and scores don’t change. A game that can’t be opened is left alone.
+- A name typed for the first time and then corrected, removed or undone isn’t kept, unless that person has played. Someone removed from a game has played in it only if they took a turn.
+- Someone who isn’t in any saved game can be deleted.
 - Changing a name doesn’t change past games, which show the name used at the time.
 
 ## Match history
