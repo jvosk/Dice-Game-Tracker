@@ -38,14 +38,13 @@ export interface SavedGame {
   game: { log: EventLog; state: GameState } | null;
 }
 
-export const gameKeys = (all: Store): string[] =>
-  Array.from({ length: all.length }, (_, i) => all.key(i)!).filter((key) => key.startsWith(GAME));
-
 /** Every game on this phone, newest first. */
 export function listGames(store: () => Store): SavedGame[] {
   try {
     const all = store();
-    return gameKeys(all)
+    const keys = Array.from({ length: all.length }, (_, i) => all.key(i)!);
+    return keys
+      .filter((key) => key.startsWith(GAME))
       .map((key) => ({ at: Number(key.slice(GAME.length)), game: readGame(all.getItem(key)!) }))
       .sort((a, b) => b.at - a.at);
   } catch {
