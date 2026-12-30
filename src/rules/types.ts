@@ -63,8 +63,11 @@ export type Action =
 export type Request = Exclude<EventBody, { type: 'start' } | { type: 'undo' }>;
 
 export interface NewPlayer {
+  /** Their place in this game only: `p1`, `p2` and so on. */
   id: PlayerId;
   name: string;
+  /** Who they are on the saved player list. Missing from games started before the list. */
+  person?: string;
 }
 
 export type EventBody =
@@ -79,7 +82,7 @@ export type EventBody =
   | { type: 'undo'; undoes: number }
   | { type: 'settings'; changes: Partial<Settings> }
   | { type: 'addPlayer'; player: NewPlayer }
-  | { type: 'renamePlayer'; playerId: PlayerId; name: string }
+  | { type: 'renamePlayer'; playerId: PlayerId; name: string; person?: string }
   | { type: 'removePlayer'; playerId: PlayerId };
 
 /** `id` is unique within the log. `at` is milliseconds since the epoch. */
@@ -101,9 +104,7 @@ export type Phase =
   | 'tiebreak'
   | 'over';
 
-export interface PlayerState {
-  id: PlayerId;
-  name: string;
+export interface PlayerState extends NewPlayer {
   score: number;
   onBoard: boolean;
   /** Turns taken after the opening turn, for the mercy rule. */

@@ -42,6 +42,10 @@ export function turnLog(log: EventLog): LogEntry[] {
         entries.push(turnEntry(step, last.turns[index]!.stolen));
         continue;
       }
+      case 'renamePlayer':
+        // Merging two people can leave a rename from a name to itself.
+        if (nameOf(before, event.playerId) === event.name) continue;
+      // Falls through: any other rename is worth a note.
       default:
         entries.push({ kind: 'note', text: describe(event, before, after) });
     }

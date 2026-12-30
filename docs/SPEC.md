@@ -176,6 +176,16 @@ Plot banked score by turn number, one solid line per player, with busts as an op
 - Tapping a name highlights that player and fades the rest, which matters on a 6" screen.
 - Turn number means each player’s own turn count, so lines align by round. Skipped or late turns leave gaps.
 
+## Saved players
+
+Everyone who plays is saved on the phone. Setup and the in-game settings offer the saved names to tap; a new name is typed once.
+
+- Each player in a game’s log carries a lasting person id beside their place in that game. Games from before the list are matched by name.
+- The first time, the list is made from the names in the saved games.
+- “Edit saved players” on the setup screen changes a name, stops offering it for new games, or merges two names that are the same person.
+- A merge is permanent, and asks first. The old name is replaced in every saved game and removed from the list, and a new person can use it later. Presses and scores don’t change. A game that can’t be opened is left alone.
+- Changing a name doesn’t change past games, which show the name used at the time.
+
 ## Match history
 
 Lists every game saved on the phone, newest first, with its result, players and start time. It opens from the setup, result and settings screens. The game being played is left out until it ends or is replaced.
@@ -212,7 +222,7 @@ The MVP is a static, offline-capable web page with no server or accounts.
 
 | Area | In the MVP | Later |
 | --- | --- | --- |
-| Setup | Names, order, target, and a Game settings screen with every rule | Saved groups |
+| Setup | Saved players, order, target, and a Game settings screen with every rule | Saved groups |
 | Presets | Mississippi Marbles, Exact target + Welfare; editable target, target mode, final round, leftover dice, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes |
 | Input | Meld keys on screen and numpad, `+`, Undo, refusal of impossible input | Shorthand totals toggle |
 | Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty |
@@ -327,6 +337,9 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Removing a player with a winning score in the final round | If nobody left has a winning score, regular play resumes |
 | Four, five, six of a kind | Doubling; fixed or linear as options |
 | Players | 2 to 10 |
+| Same name twice | Each saved name is one person, in any capitals, so two people need different names. In games from before the player list, a name always counts as the same person |
+| Merging two names | Permanent: one name replaces the other in every saved game. Two people who have played in the same game can’t be merged |
+| Renaming during a game | Hands the place to whoever has that name, adding them to the list if they are new. Correcting a saved name is done in the player list |
 | Late joiner | Starts at zero, must open, joins at the end of the order; not allowed once the final round starts |
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |
 | Penalty below zero (later) | Not allowed (advanced toggle) |

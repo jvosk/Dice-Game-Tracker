@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import { lastAction } from './describe';
 import { nextPlayerId } from './log';
+import { everyone, named, personAt, type People, type Seat } from './people';
+import { Names, NewPlayer } from './PlayerPicker';
 import { RulesFields, TextField } from './RulesFields';
 import {
   refusal,
@@ -13,6 +15,9 @@ import {
 interface Props {
   log: EventLog;
   state: GameState;
+  people: People;
+  /** Finds names on the saved list, adding any new ones. */
+  onSeat: (names: string[]) => Seat[];
   onPress: (request: Request) => void;
   onUndo: () => void;
   onNewGame: () => void;
@@ -22,7 +27,7 @@ interface Props {
 
 /** Every change here is an event of its own, logged as soon as it is made. */
 export function SettingsScreen(props: Props) {
-  const { log, state, onPress, onUndo, onNewGame, onHistory, onClose } = props;
+  const { log, state, people, onSeat, onPress, onUndo, onNewGame, onHistory, onClose } = props;
   // Undo here only reaches changes made since the screen was opened.
   const [openedAt] = useState(log.length);
   const changed = (undoTarget(log) ?? 0) > openedAt;
@@ -35,7 +40,7 @@ export function SettingsScreen(props: Props) {
           Back
         </button>
       </div>
-      <Players log={log} state={state} onPress={onPress} />
+      <Players {...{ log, state, people, onSeat, onPress }} />
       <p class="note" data-testid="when">
         {state.turn.last === null
           ? 'Changes never rescore earlier turns.'
@@ -66,21 +71,37 @@ export function SettingsScreen(props: Props) {
   );
 }
 
-function Players({ log, state, onPress }: Pick<Props, 'log' | 'state' | 'onPress'>) {
+type PlayersProps = Pick<Props, 'log' | 'state' | 'people' | 'onSeat' | 'onPress'>;
+
+function Players({ log, state, people, onSeat, onPress }: PlayersProps) {
   const [added, setAdded] = useState('');
   const [problem, setProblem] = useState('');
   const { players } = state;
 
-  /** True if the name can be used; otherwise says why not. */
-  const accept = (name: string, ownId?: string) => {
-    const taken = players.some(
-      (p) => p.id !== ownId && p.name.toLowerCase() === name.toLowerCase(),
+  /** Seats this name, unless it is blank or belongs to another player here. */
+  const seat = (name: string, ownId?: string): Seat | null => {
+    if (!name.trim()) return null;
+    const person = named(people, name);
+    const taken = players.find(
+      (p) =>
+        p.id !== ownId &&
+        (p.name.toLowerCase() === name.trim().toLowerCase() ||
+          (person && personAt(people, p) === person)),
     );
-    setProblem(taken ? `${name} is already playing` : '');
-    return name !== '' && !taken;
+    setProblem(taken ? `${taken.name} is already playing` : '');
+    return taken ? null : onSeat([name])[0]!;
   };
-  const player = { id: nextPlayerId(log), name: added.trim() };
+  const join = (name: string) => {
+    const seated = seat(name);
+    if (!seated) return;
+    onPress({ type: 'addPlayer', player: { id: nextPlayerId(log), ...seated } });
+    setAdded('');
+  };
+  const player = { id: nextPlayerId(log), name: added };
   const cannotJoin = refusal(state, { type: 'addPlayer', player });
+  const free = everyone(people).filter(
+    (p) => !p.hidden && !players.some((other) => personAt(people, other) === p),
+  );
 
   return (
     <section>
@@ -92,7 +113,10 @@ function Players({ log, state, onPress }: Pick<Props, 'log' | 'state' | 'onPress
               label={`Name of ${name}`}
               value={name}
               onCommit={(next) => {
-                if (accept(next, id)) onPress({ type: 'renamePlayer', playerId: id, name: next });
+                const seated = seat(next, id);
+                if (seated && seated.name !== name) {
+                  onPress({ type: 'renamePlayer', playerId: id, ...seated });
+                }
               }}
             />
             <button
@@ -108,28 +132,17 @@ function Players({ log, state, onPress }: Pick<Props, 'log' | 'state' | 'onPress
       {cannotJoin ? (
         <p class="note">{cannotJoin}.</p>
       ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!accept(player.name)) return;
-            onPress({ type: 'addPlayer', player });
-            setAdded('');
-          }}
-        >
-          <input
-            aria-label="New player"
+        <>
+          <NewPlayer
             placeholder="New player, joins last"
             value={added}
-            maxLength={20}
-            autocomplete="off"
-            autocapitalize="words"
-            enterkeyhint="done"
-            onInput={(event) => setAdded(event.currentTarget.value)}
+            onInput={setAdded}
+            onAdd={() => join(added)}
           />
-          <button type="submit" disabled={!player.name}>
-            Add
-          </button>
-        </form>
+          {free.length > 0 && (
+            <Names label="Saved players" people={free} onTap={({ name }) => join(name)} />
+          )}
+        </>
       )}
       {problem && (
         <p class="warning" role="alert">

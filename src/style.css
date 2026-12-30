@@ -130,7 +130,6 @@ button:disabled {
   font-size: 26px;
 }
 
-.setup form,
 .setup ol,
 .setup label,
 .setup section,
@@ -140,18 +139,42 @@ button:disabled {
   gap: 8px;
 }
 
-.setup form {
-  flex: 1;
+/* Saved names to tap, as wide as each name needs. */
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.setup label,
-.setup section {
-  margin-top: 16px;
+.names button {
+  max-width: 100%;
+  padding: 2px 14px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.names button[aria-pressed='true'] {
+  background: var(--bank);
+}
+
+.new {
+  display: flex;
+  gap: 8px;
+}
+
+.new button {
+  flex: 0 0 72px;
 }
 
 .setup li {
   display: flex;
+  align-items: center;
   gap: 8px;
+  font-size: 18px;
+}
+
+.setup li .name {
+  flex: 1;
 }
 
 .setup li button {
@@ -490,18 +513,13 @@ select {
   gap: 8px;
 }
 
-.settings li,
-.settings form {
+.settings li {
   display: flex;
   gap: 8px;
 }
 
 .settings li button {
   flex: 0 0 48px;
-}
-
-.settings form button {
-  flex: 0 0 72px;
 }
 
 .note {
@@ -708,6 +726,7 @@ select {
 .history .saved {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
   width: 100%;
   padding: 10px 12px;

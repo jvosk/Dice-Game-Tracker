@@ -7,6 +7,7 @@ import {
   type EventBody,
   type EventLog,
   type GameEvent,
+  type NewPlayer,
   type Request,
   type Settings,
 } from './rules';
@@ -18,12 +19,12 @@ const event = (log: EventLog, at: number, body: EventBody): GameEvent => ({
 });
 
 export function startLog(
-  names: readonly string[],
+  seats: readonly Omit<NewPlayer, 'id'>[],
   target: number,
   at: number,
   rules: Settings = mississippiMarbles,
 ): EventLog {
-  const players = names.map((name, i) => ({ id: `p${i + 1}`, name }));
+  const players = seats.map((seat, i) => ({ id: `p${i + 1}`, ...seat }));
   const settings = { ...rules, target };
   return [event([], at, { type: 'start', rulesVersion: RULES_VERSION, players, settings })];
 }

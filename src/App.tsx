@@ -4,6 +4,8 @@ import { GameScreen } from './GameScreen';
 import { HistoryScreen } from './HistoryScreen';
 import { addRequest, addUndo, startLog } from './log';
 import { mississippiMarbles, replay, type EventLog, type Request, type Settings } from './rules';
+import { enrol, loadPeople, merge, personAt, reseat, savePeople } from './people';
+import type { People, Person, Seat } from './people';
 import { ResultScreen } from './ResultScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SetupScreen } from './SetupScreen';
@@ -18,6 +20,7 @@ export function App() {
   const [log, setLog] = useState<EventLog | null>(loaded.status === 'game' ? loaded.log : null);
   // Two quick taps can land before a redraw, so presses read the log from here.
   const latest = useRef(log);
+  const [people, setPeople] = useState(() => loadPeople(store));
   const [settingUp, setSettingUp] = useState(() => loadDraft(store) !== null);
   const [view, setView] = useState<'game' | 'chart' | 'settings'>('game');
   // Opens over any other screen, which is back as it was when this closes.
@@ -30,6 +33,7 @@ export function App() {
   // The app may be open twice, say installed and in a tab. Follow the other one.
   useEffect(() => {
     const onStorage = () => {
+      setPeople(loadPeople(store));
       const other = loadGame(store);
       if (other.status !== 'game') return;
       latest.current = other.log;
@@ -57,8 +61,26 @@ export function App() {
     saveDraft(store, null);
     setSettingUp(false);
   };
+  const changePeople = (next: People) => {
+    setPeople(next);
+    setSaved(savePeople(store, next));
+  };
+  /** Finds these names on the saved list, adding any new ones. */
+  const seat = (names: readonly string[]): Seat[] => {
+    const enrolled = enrol(people, names);
+    if (enrolled.people !== people) changePeople(enrolled.people);
+    return enrolled.seats;
+  };
+  /** False if the phone refused to save it. */
+  const mergePeople = (id: string, into: Person): boolean => {
+    const left = merge(store, people, id, into);
+    if (!left) return false;
+    setPeople(left);
+    if (latest.current) update(reseat(latest.current, id, into));
+    return true;
+  };
   const start = (names: string[], target: number, chosen: Settings) => {
-    update(startLog(names, target, Date.now(), chosen));
+    update(startLog(seat(names), target, Date.now(), chosen));
     setView('game');
     closeSetup();
   };
@@ -72,13 +94,18 @@ export function App() {
   if (!log || !state || settingUp) {
     const initial = {
       rules,
-      names: state?.players.map((p) => p.name) ?? ['', ''],
+      names: state?.players.map((p) => personAt(people, p)?.name ?? p.name) ?? [],
+      adding: '',
       target: String(rules.target),
       ...loadDraft(store),
     };
     return (
       <SetupScreen
         initial={initial}
+        store={store}
+        people={people}
+        onPeople={changePeople}
+        onMerge={mergePeople}
         onChange={(draft) => saveDraft(store, draft)}
         unreadable={!log && loaded.status === 'unreadable'}
         inProgress={!!state && state.phase !== 'over'}
@@ -101,7 +128,7 @@ export function App() {
       return <ResultScreen {...shared} onNewGame={newGame} onHistory={openHistory} />;
     }
     if (view === 'settings') {
-      const more = { onNewGame: newGame, onHistory: openHistory, onClose: close };
+      const more = { people, onSeat: seat, onNewGame: newGame, onHistory: openHistory, onClose: close };
       return <SettingsScreen {...shared} {...more} />;
     }
     return <GameScreen {...shared} onSettings={() => setView('settings')} />;
