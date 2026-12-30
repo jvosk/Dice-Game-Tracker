@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
-import { change, everyone, opponents, type People, type Person } from './people';
+import { change, everyone, hasPlayed, opponents, type People, type Person } from './people';
 import { Names } from './PlayerPicker';
 import { TextField } from './RulesFields';
 import { listGames, type Store } from './storage';
@@ -18,7 +18,7 @@ export function PlayersScreen({ store, people, onChange, onMerge, onClose }: Pro
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const [merging, setMerging] = useState<Person | null>(null);
-  // Read again after a merge, which changes them.
+  // Read again after a merge, which changes them, or a deletion.
   const logs = useMemo(
     () => listGames(store).flatMap(({ game }) => (game ? [game.log] : [])),
     [people.length],
@@ -42,7 +42,7 @@ export function PlayersScreen({ store, people, onChange, onMerge, onClose }: Pro
             Back
           </button>
         </div>
-        <p class="note">Tap a name to change it, or to merge it with another name.</p>
+        <p class="note">Tap a name to change it, merge it with another name, or delete it if it was never used.</p>
         <ul>
           {all.map(({ id, name, hidden }) => (
             <li key={id}>
@@ -98,6 +98,21 @@ export function PlayersScreen({ store, people, onChange, onMerge, onClose }: Pro
           />
         </label>
       </section>
+      {!hasPlayed(logs, id) && (
+        <section>
+          <p class="note">{name} isn’t in any saved game.</p>
+          <button
+            type="button"
+            class="wide bust"
+            onClick={() => {
+              onChange(people.filter((p) => p.id !== id));
+              show(null);
+            }}
+          >
+            Delete {name}
+          </button>
+        </section>
+      )}
       {merging ? (
         <section>
           <h2>
