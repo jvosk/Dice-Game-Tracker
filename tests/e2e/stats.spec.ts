@@ -47,6 +47,7 @@ test('a player’s page steps through their games', async ({ page }) => {
   const picked = page.getByTestId('picked');
   await expect(picked).toHaveText('3 games, 2 won');
   await expect(figure(page, 'Win rate')).toHaveText('67%');
+  await expect(page.getByRole('region', { name: 'Steals and gifts' })).toContainText('Points stolen');
   await expect(page.getByRole('region', { name: 'Luck' })).toContainText('Bust on 3 of');
   await expect(page.getByRole('region', { name: 'Skill' })).toContainText('Made the better choice');
   await noSideways(page);

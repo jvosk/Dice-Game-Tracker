@@ -1,7 +1,17 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { points } from './describe';
 import type { People } from './people';
-import { averageBank, bustRate, playerStats, total, winRate } from './stats';
+import {
+  averageBank,
+  bustRate,
+  givenPerGame,
+  lostPerGame,
+  playerStats,
+  receivedPerGame,
+  stolenPerGame,
+  total,
+  winRate,
+} from './stats';
 import type { PlayerStats, Tally } from './stats';
 import type { SavedGame } from './storage';
 import { Trend } from './Trend';
@@ -91,6 +101,13 @@ const TRENDS = [
   { label: 'Bust rate', figure: bustRate, show: percent, top: 1 },
 ];
 
+const SWAPS = [
+  { label: 'Points stolen', figure: stolenPerGame },
+  { label: 'Lost to steals', figure: lostPerGame },
+  { label: 'Gifts given', figure: givenPerGame },
+  { label: 'Gifts received', figure: receivedPerGame },
+];
+
 function Player({ name, games, onClose }: PlayerStats & { onClose: () => void }) {
   // The game picked on the charts, or null for all of them.
   const [picked, setPicked] = useState<number | null>(null);
@@ -142,9 +159,30 @@ function Player({ name, games, onClose }: PlayerStats & { onClose: () => void })
           <p class="note">Each dot is a game. The line is the average of the latest 10.</p>
         )}
       </section>
+      <Swaps sum={sum} game={game} />
       <Luck sum={sum} />
       <Skill sum={sum} />
     </main>
+  );
+}
+
+/** Points that changed hands. A figure is left out if no game's settings allowed it. */
+function Swaps({ sum, game }: { sum: Tally; game: Tally | null }) {
+  const shown = SWAPS.filter(({ figure }) => figure(sum) !== null);
+  if (!shown.length) return null;
+  return (
+    <section class="swaps" aria-label="Steals and gifts">
+      <h2>{shown.length === SWAPS.length ? 'Steals and gifts' : stolenPerGame(sum) === null ? 'Gifts' : 'Steals'}</h2>
+      <dl>
+        {shown.map(({ label, figure }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{average(figure(game ?? sum))}</dd>
+          </div>
+        ))}
+      </dl>
+      {!game && <p class="note">Average points a game, from the games that allowed it.</p>}
+    </section>
   );
 }
 

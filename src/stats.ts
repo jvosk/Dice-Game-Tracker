@@ -1,5 +1,6 @@
 import { whoIs, type People } from './people';
-import { DICE, oddsFor, steps, type GameState, type Odds, type PlayerId, type Settings, type Step } from './rules';
+import { DICE, isExact, oddsFor, steps } from './rules';
+import type { GameEvent, GameState, Odds, PlayerId, Settings, Step } from './rules';
 import type { SavedGame } from './storage';
 
 /** What a player did, as sums, so that several games add up. */
@@ -9,7 +10,16 @@ export interface Tally {
   turns: number;
   busts: number;
   banks: number;
+  /** Points from the player's own throws, without any that they stole or rode on. */
   banked: number;
+  /** Games in which points could be stolen, and the points taken from and by others. */
+  stealGames: number;
+  stolen: number;
+  lost: number;
+  /** Games in which going over the target gave points away, and the points passed on. */
+  giftGames: number;
+  given: number;
+  received: number;
   /** Throws whose number of dice is known, from games where Next was pressed. */
   throws: number;
   thrownBusts: number;
@@ -57,6 +67,12 @@ const nothing: Tally = {
   busts: 0,
   banks: 0,
   banked: 0,
+  stealGames: 0,
+  stolen: 0,
+  lost: 0,
+  giftGames: 0,
+  given: 0,
+  received: 0,
   throws: 0,
   thrownBusts: 0,
   expectedBusts: 0,
@@ -79,6 +95,11 @@ const share = (part: number, whole: number): number | null => (whole ? part / wh
 export const winRate = (t: Tally) => share(t.wins, t.games);
 export const averageBank = (t: Tally) => share(t.banked, t.banks);
 export const bustRate = (t: Tally) => share(t.busts, t.turns);
+/** Points a game, counting only the games whose settings allowed it. */
+export const stolenPerGame = (t: Tally) => share(t.stolen, t.stealGames);
+export const lostPerGame = (t: Tally) => share(t.lost, t.stealGames);
+export const givenPerGame = (t: Tally) => share(t.given, t.giftGames);
+export const receivedPerGame = (t: Tally) => share(t.received, t.giftGames);
 
 /** Everyone's stats from the finished games. Nothing is saved; it is all worked out here. */
 export function playerStats(saved: readonly SavedGame[], people: People): Stats {
@@ -102,7 +123,12 @@ export function playerStats(saved: readonly SavedGame[], people: People): Stats 
       if (wait > 0 && wait <= BREAK) length += wait;
     });
 
-    const tallies = tallyGame(steps(log), oddsOf);
+    const all = steps(log);
+    const tallies = tallyGame(all, oddsOf);
+    // The settings can change during a game, so one turn is enough.
+    const turns = all.filter(({ event, before }) => endsTurn(event) && !before.tiebreak);
+    const steals = turns.some(({ before }) => before.settings.leftoverDice === 'steal');
+    const gifts = turns.some(({ before }) => isExact(before));
     // Before the player list, one name could sit at a table twice. That is still one game.
     const seated = state.players.map((player) => whoIs(people, player));
     for (const { id, name } of new Map(seated.map((person) => [person.id, person])).values()) {
@@ -111,6 +137,8 @@ export function playerStats(saved: readonly SavedGame[], people: People): Stats 
         ...total(own.map((player) => tallies.get(player.id) ?? nothing)),
         at,
         games: 1,
+        stealGames: steals ? 1 : 0,
+        giftGames: gifts ? 1 : 0,
         wins: own.some((player) => state.winnerIds.includes(player.id)) ? 1 : 0,
       };
       const player = players.get(id) ?? { id, name, games: [] };
@@ -127,9 +155,16 @@ export function playerStats(saved: readonly SavedGame[], people: People): Stats 
   };
 }
 
+const endsTurn = ({ type }: GameEvent) => type === 'bank' || type === 'bust';
+
 /** What each seat did in regular turns. A tiebreak is left out, since there a bust just concedes. */
 function tallyGame(all: readonly Step[], oddsOf: (settings: Settings) => Odds) {
   const tallies = new Map<PlayerId, Tally>();
+  const tallyOf = (id: PlayerId): Tally => {
+    const tally = tallies.get(id) ?? { ...nothing };
+    tallies.set(id, tally);
+    return tally;
+  };
   const known = throwsKnown(all);
   let odds: Odds | null = null;
   let settings: Settings | null = null;
@@ -137,17 +172,25 @@ function tallyGame(all: readonly Step[], oddsOf: (settings: Settings) => Odds) {
   for (const { event, before, after } of all) {
     const id = before.currentPlayerId;
     if (id === null || before.tiebreak) continue;
-    if (!tallies.has(id)) tallies.set(id, { ...nothing });
-    const tally = tallies.get(id)!;
+    const tally = tallyOf(id);
     const { turn } = before;
 
-    if (event.type === 'bank' || event.type === 'bust') {
-      const { outcome, total } = after.turns[before.turns.length]!;
+    if (endsTurn(event)) {
+      const { outcome, total, gifts } = after.turns[before.turns.length]!;
       tally.turns++;
       if (outcome === 'busted') tally.busts++;
       if (outcome === 'banked') {
         tally.banks++;
-        tally.banked += total;
+        tally.banked += total - (turn.stolen?.points ?? 0);
+      }
+      if (before.turns.at(-1)?.stolen === false && after.turns[before.turns.length - 1]!.stolen) {
+        const { playerId, points } = turn.stolen!;
+        tally.stolen += points;
+        tallyOf(playerId).lost += points;
+      }
+      for (const { playerId, points } of gifts) {
+        tally.given += points;
+        tallyOf(playerId).received += points;
       }
     }
 

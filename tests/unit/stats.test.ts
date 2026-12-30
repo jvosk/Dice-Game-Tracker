@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { change, enrol } from '../../src/people';
-import { oddsFor, mississippiMarbles, replay, type EventLog } from '../../src/rules';
-import { averageBank, bustRate, playerStats, total, winRate } from '../../src/stats';
+import { exactWelfare, oddsFor, mississippiMarbles, replay, type EventLog } from '../../src/rules';
+import { averageBank, bustRate, givenPerGame, playerStats, stolenPerGame, total, winRate } from '../../src/stats';
 import { anySteal, Game } from './rules/game';
 import version1 from './rules/saved/version1.json' with { type: 'json' };
 
@@ -61,6 +61,34 @@ describe('playerStats', () => {
     // Three presses a second apart, one of them after a three-hour dinner.
     expect(playerStats([saved(log)], people).length).toBe(3_000);
     expect(playerStats([saved(later)], people).length).toBe(2_000);
+  });
+
+  it('counts only a player’s own throws in the average bank, whoever ends up with the points', () => {
+    // B takes A's 600 and adds 100, then A wins from scratch.
+    const steal = new Game(short, two).press('6 bank steal 0 bank 7 bank bust');
+    expect(sums('A', steal)).toMatchObject({ banks: 2, banked: 2_600, stealGames: 1, stolen: 0, lost: 600 });
+    expect(sums('B', steal)).toMatchObject({ banks: 1, banked: 100, stolen: 600, lost: 0 });
+    // Riding takes the points on too, but nobody loses them.
+    const ride = { ...short, leftoverDice: 'ride', rideOpeningTurns: true } as const;
+    const rode = new Game(ride, two).press('6 bank steal 0 bank 7 bank bust');
+    expect(sums('B', rode)).toMatchObject({ banks: 1, banked: 100, stealGames: 0, stolen: 0 });
+    expect(sums('A', rode)).toMatchObject({ lost: 0 });
+    // A steal that busts takes nothing.
+    const failed = new Game(short, two).press('6 bank steal bust 7 bank bust');
+    expect(sums('A', failed)).toMatchObject({ lost: 0, stealGames: 1 });
+  });
+
+  it('adds up gifts, and averages steals and gifts over only the games that allowed them', () => {
+    const exact = { ...exactWelfare, target: 1_000, openingScore: 0 };
+    // A goes over and B gets the points, then lands on the target.
+    const gift = new Game(exact, two).press('6 bank bust 5 bank 5 bank');
+    const a = sums('A', gift, new Game(short, two).press('7 bank bust'));
+    expect(a).toMatchObject({ games: 2, giftGames: 1, given: 500, received: 0, stealGames: 1 });
+    expect(givenPerGame(a)).toBe(500);
+    expect(stolenPerGame(a)).toBe(0);
+    const b = sums('B', gift);
+    expect(b).toMatchObject({ wins: 1, given: 0, received: 500, banked: 500 });
+    expect(stolenPerGame(b)).toBeNull();
   });
 
   it('keeps tiebreak turns out of the averages', () => {

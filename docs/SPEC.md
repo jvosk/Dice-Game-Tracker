@@ -215,6 +215,7 @@ Opens from Match history. Nothing is saved for it: every figure is worked out fr
 
 - **Everyone:** games, win rate, average bank and bust rate, with whoever has played most first. Below them, the number of games and their average length, leaving out any wait of more than 10 minutes.
 - **One player:** tap a row for win rate, average bank and bust rate game by game, with a line through the average of the latest 10 games. Tap a chart, or use the arrows, to read one game.
+- **Steals and gifts:** points stolen, lost to steals, given and received, as an average for each game. A game counts only if its settings allowed steals, or gifts, during at least one turn. With no such game, the figures aren’t shown.
 - **Luck:** how often the player’s throws bust, compared with the odds for the number of dice thrown under that game’s settings. Within one standard deviation is “About even”.
 - **Skill:** how often the player made the better choice between banking and throwing again. It is an estimate.
 
@@ -223,7 +224,7 @@ Opens from Match history. Nothing is saved for it: every figure is worked out fr
 | Unfinished games | Left out |
 | Tiebreak turns | Left out, except for who won |
 | Shared win | A win for each |
-| Average bank | The whole turn total, including points stolen or ridden, even if they are stolen later. A bank that goes over an exact target isn’t counted |
+| Average bank | Only points from the player’s own throws that turn, without any stolen or ridden. Having them stolen later doesn’t lower it. A bank that goes over an exact target isn’t counted |
 | Four 2s | A turn, but not a bust |
 | Place handed over by a rename | The game and all its turns count for whoever holds the place at the end |
 | Removed players | The game doesn’t count for them |
