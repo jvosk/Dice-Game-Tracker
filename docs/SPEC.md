@@ -193,6 +193,29 @@ Opening a game shows its rules, scores, score chart and a turn-by-turn log. Noth
 - The log lists each turn’s kept dice, result and the score straight after it, with who points were stolen from or given to. Changes to settings and players appear between the turns. Undone presses are left out.
 - A game that can’t be replayed is still listed, but can’t be opened. It stays stored.
 
+## Stats
+
+Opens from Match history. Nothing is saved for it: every figure is worked out from the finished games when the screen opens.
+
+- **Everyone:** games, win rate, average bank and bust rate, with whoever has played most first. Below them, the number of games and their average length, leaving out any wait of more than 10 minutes.
+- **One player:** tap a row for win rate, average bank and bust rate game by game, with a line through the average of the latest 10 games. Tap a chart, or use the arrows, to read one game.
+- **Luck:** how often the player’s throws bust, compared with the odds for the number of dice thrown under that game’s settings. Within one standard deviation is “About even”.
+- **Skill:** how often the player made the better choice between banking and throwing again. It is an estimate.
+
+| Topic | How it is counted |
+| --- | --- |
+| Unfinished games | Left out |
+| Tiebreak turns | Left out, except for who won |
+| Shared win | A win for each |
+| Average bank | The whole turn total, including points stolen or ridden, even if they are stolen later. A bank that goes over an exact target isn’t counted |
+| Four 2s | A turn, but not a bust |
+| Place handed over by a rename | The game and all its turns count for whoever holds the place at the end |
+| Removed players | The game doesn’t count for them |
+| Games for luck and skill | Only those where Next was pressed between throws. A game is left out if over a tenth of the throws that can be checked show that it was missed |
+| Better choice | The one worth more points on average if the rest of the turn is played well. Up to 25 points apart, either is right |
+| Banking when the next player may steal | They are expected to steal whenever that is worth more to them than a fresh turn, and to succeed unless their first throw busts |
+| Choices left out of skill | Before there are enough points to open, once banking would reach the target, in the final round, and within 1,000 points of an exact target |
+
 ## Tap-as-you-keep keying
 
 Give each meld its own key, identified by what was kept rather than by points. Score and dice count then stay exact, including hot dice, with no key between throws.
@@ -226,7 +249,7 @@ The MVP is a static, offline-capable web page with no server or accounts.
 | Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty |
 | Screen | Player, turn total, dice left, standings, last action, tiebreak |  |
 | Game editing | Rename, add, remove | Manual score edits (TBD) |
-| Stats | Score chart with busts, match history | Luck and decision analysis, timing inference |
+| Stats | Score chart with busts, match history, player stats with luck and skill | Timing inference |
 
 Save timestamps and `+` presses from the start, so later analysis works on early games.
 

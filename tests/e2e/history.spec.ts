@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pack } from '../../src/pack';
-import type { EventLog } from '../../src/rules';
-import { addPlayers, noSideways, open, press } from './page';
+import { addPlayers, noSideways, open, press, saveGames } from './page';
 import version1 from '../unit/rules/saved/version1.json' with { type: 'json' };
 
 const games = (page: Page) => page.locator('.saved');
@@ -9,16 +7,6 @@ const saved = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `test-results/${name}-${page.viewportSize()!.width}.png`, fullPage: true });
-
-/** Saves whole games a day apart. */
-async function saveGames(page: Page, logs: object[][]) {
-  const games = logs.map((log, day) => {
-    const at = Date.UTC(2026, 11, 1 + day, 20);
-    return [`marbles.game.${at}`, pack([{ ...log[0], at }, ...log.slice(1)] as EventLog)] as const;
-  });
-  await page.goto('/');
-  await page.evaluate((games) => games.forEach(([key, game]) => localStorage.setItem(key, game)), games);
-}
 
 test('with no past games, the history says so and leaves the setup alone', async ({ page }) => {
   await page.goto('/');

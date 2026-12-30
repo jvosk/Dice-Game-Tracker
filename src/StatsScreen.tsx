@@ -1,0 +1,183 @@
+import { useLayoutEffect, useState } from 'preact/hooks';
+import { points } from './describe';
+import type { People } from './people';
+import { averageBank, bustRate, playerStats, total, winRate } from './stats';
+import type { PlayerStats, Tally } from './stats';
+import type { SavedGame } from './storage';
+import { Trend } from './Trend';
+
+interface Props {
+  saved: readonly SavedGame[];
+  people: People;
+  onClose: () => void;
+}
+
+const dash = (show: (n: number) => string) => (n: number | null) => (n === null ? '–' : show(n));
+const percent = dash((n) => `${Math.round(n * 100)}%`);
+const average = dash((n) => points(Math.round(n)));
+const count = (n: number, one: string) => `${points(n)} ${n === 1 ? one : `${one}s`}`;
+
+/** Everyone's figures from the finished games. Tapping a player shows more. */
+export function StatsScreen({ saved, people, onClose }: Props) {
+  const [stats] = useState(() => playerStats(saved, people));
+  const [openId, setOpenId] = useState<string | null>(null);
+  useLayoutEffect(() => window.scrollTo(0, 0), [openId]);
+  const open = stats.players.find((p) => p.id === openId);
+  if (open) return <Player {...open} onClose={() => setOpenId(null)} />;
+
+  const minutes = Math.round(stats.length / 60_000);
+  return (
+    <main class="history">
+      <div class="title">
+        <h1>Stats</h1>
+        <button type="button" onClick={onClose}>
+          Back
+        </button>
+      </div>
+      {stats.games === 0 ? (
+        <p class="note">Stats appear once a game is finished.</p>
+      ) : (
+        <>
+          <table class="stats">
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Games</th>
+                <th scope="col">Win rate</th>
+                <th scope="col">Average bank</th>
+                <th scope="col">Bust rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.players.map(({ id, name, games }) => {
+                const sum = total(games);
+                return (
+                  <tr key={id}>
+                    <th scope="row">
+                      <button type="button" onClick={() => setOpenId(id)}>
+                        {name}
+                      </button>
+                    </th>
+                    <td>{points(sum.games)}</td>
+                    <td>{percent(winRate(sum))}</td>
+                    <td>{average(averageBank(sum))}</td>
+                    <td>{percent(bustRate(sum))}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p class="note">
+            {count(stats.games, 'finished game')}
+            {minutes > 0 && `, ${duration(minutes)}${stats.games > 1 ? ' on average' : ''}`}. Tap a
+            player for more.
+          </p>
+        </>
+      )}
+    </main>
+  );
+}
+
+function duration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
+}
+
+const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
+
+const TRENDS = [
+  { label: 'Win rate', figure: winRate, show: percent, top: 1 },
+  { label: 'Average bank', figure: averageBank, show: average },
+  { label: 'Bust rate', figure: bustRate, show: percent, top: 1 },
+];
+
+function Player({ name, games, onClose }: PlayerStats & { onClose: () => void }) {
+  // The game picked on the charts, or null for all of them.
+  const [picked, setPicked] = useState<number | null>(null);
+  const sum = total(games);
+  const game = picked === null ? null : games[picked]!;
+  const several = games.length > 1;
+  const step = (by: number) => {
+    const next = (picked ?? games.length) + by;
+    setPicked(next >= games.length ? null : Math.max(0, next));
+  };
+  return (
+    <main class="history">
+      <div class="title">
+        <h1>{name}</h1>
+        <button type="button" onClick={onClose}>
+          Back
+        </button>
+      </div>
+      <section class="trends">
+        <div class="heading">
+          {several && (
+            <button type="button" aria-label="Earlier game" disabled={picked === 0} onClick={() => step(-1)}>
+              ‹
+            </button>
+          )}
+          <h2 data-testid="picked">
+            {game
+              ? `${dates.format(game.at)}, ${game.wins ? 'won' : 'lost'}`
+              : `${count(games.length, 'game')}, ${points(sum.wins)} won`}
+          </h2>
+          {several && (
+            <button type="button" aria-label="Later game" disabled={picked === null} onClick={() => step(1)}>
+              ›
+            </button>
+          )}
+        </div>
+        {TRENDS.map(({ label, figure, show, top }) => (
+          <figure key={label} aria-label={label}>
+            <figcaption>
+              <span>{label}</span>
+              <strong>{show(figure(game ?? sum))}</strong>
+            </figcaption>
+            {several && (
+              <Trend games={games} figure={figure} show={show} top={top} picked={picked} onPick={setPicked} />
+            )}
+          </figure>
+        ))}
+        {several && (
+          <p class="note">Each dot is a game. The line is the average of the latest 10.</p>
+        )}
+      </section>
+      <Luck sum={sum} />
+      <Skill sum={sum} />
+    </main>
+  );
+}
+
+const NEEDS_NEXT = 'This needs games where Next was pressed between throws.';
+
+function Luck({ sum }: { sum: Tally }) {
+  const { throws, thrownBusts, expectedBusts, variance } = sum;
+  const fewer = expectedBusts - thrownBusts;
+  // Two in three players with ordinary luck land within one standard deviation.
+  const verdict = Math.abs(fewer) <= Math.sqrt(variance) ? 'About even' : fewer > 0 ? 'Lucky' : 'Unlucky';
+  return (
+    <section class="verdict" aria-label="Luck">
+      <h2>Luck</h2>
+      {throws > 0 && <strong>{verdict}</strong>}
+      <p class="note">
+        {throws > 0
+          ? `Bust on ${points(thrownBusts)} of ${count(throws, 'throw')}. With average luck it would be about ${points(Math.round(expectedBusts))}.`
+          : NEEDS_NEXT}
+      </p>
+    </section>
+  );
+}
+
+function Skill({ sum: { choices, goodChoices } }: { sum: Tally }) {
+  return (
+    <section class="verdict" aria-label="Skill">
+      <h2>Skill</h2>
+      {choices > 0 && <strong>{percent(goodChoices / choices)}</strong>}
+      <p class="note">
+        {choices > 0
+          ? `Made the better choice, to bank or throw again, ${points(goodChoices)} of ${count(choices, 'time')}. This is an estimate from the points and dice left.`
+          : NEEDS_NEXT}
+      </p>
+    </section>
+  );
+}

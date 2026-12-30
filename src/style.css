@@ -792,3 +792,151 @@ select {
   font-size: 14px;
   font-weight: 500;
 }
+
+/* Stats */
+
+.stats {
+  position: relative;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  text-align: right;
+}
+
+.stats thead th {
+  padding: 0 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  vertical-align: bottom;
+}
+
+.stats th:first-child {
+  width: 99%;
+  max-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.stats tbody tr {
+  position: relative;
+  background: var(--panel);
+}
+
+.stats td {
+  padding: 0 0 0 14px;
+}
+
+.stats tr > :first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+.stats tr > :last-child {
+  padding-right: 12px;
+  border-radius: 0 10px 10px 0;
+}
+
+.stats button {
+  overflow: hidden;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 0 0 12px;
+  background: none;
+  font-size: 18px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole row can be tapped. */
+.stats button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  content: '';
+}
+
+.trends {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trends .heading {
+  min-height: 36px;
+}
+
+.trends .heading h2 {
+  font-size: 16px;
+}
+
+.trends .heading button + h2 {
+  text-align: center;
+}
+
+.trends .heading button {
+  min-width: 56px;
+  font-size: 22px;
+}
+
+.trends figure {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.trends figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.trends figcaption strong {
+  font-size: 24px;
+}
+
+.trend {
+  display: block;
+  margin-top: 4px;
+  /* The page still scrolls when a swipe starts here. */
+  touch-action: pan-y;
+}
+
+.trend polyline {
+  stroke: #338ced;
+}
+
+.trend .mark {
+  fill: #f3f1e7;
+}
+
+.trend .past {
+  fill: #338ced;
+  opacity: 0.5;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  row-gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.verdict h2 {
+  color: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.verdict strong {
+  font-size: 24px;
+}
+
+.verdict p {
+  grid-column: 1 / -1;
+}

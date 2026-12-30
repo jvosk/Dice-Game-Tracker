@@ -41,3 +41,13 @@ export async function addToGame(page: Page, bodies: EventBody[]) {
   await page.evaluate(write, pack([...log, ...added] as EventLog));
   await page.reload();
 }
+
+/** Saves whole games a day apart. */
+export async function saveGames(page: Page, logs: readonly object[][]) {
+  const games = logs.map((log, day) => {
+    const at = Date.UTC(2026, 11, 1 + day, 20);
+    return [`marbles.game.${at}`, pack([{ ...log[0], at }, ...log.slice(1)] as EventLog)] as const;
+  });
+  await page.goto('/');
+  await page.evaluate((games) => games.forEach(([key, game]) => localStorage.setItem(key, game)), games);
+}

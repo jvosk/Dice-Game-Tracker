@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ChartScreen } from './ChartScreen';
 import { points, summary, winnerText } from './describe';
+import type { People } from './people';
 import { colourOf } from './Plot';
 import { RankedScores } from './ResultScreen';
 import type { EventLog, GameState } from './rules';
+import { StatsScreen } from './StatsScreen';
 import { listGames, type Store } from './storage';
 import { turnLog, type LogEntry } from './turnLog';
 
@@ -11,22 +13,26 @@ interface Props {
   store: () => Store;
   /** When the game now being played started. It is left out, since it isn't a past game. */
   playing: number | null;
+  people: People;
   onClose: () => void;
 }
 
 const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Past games, which can be looked at but not changed. */
-export function HistoryScreen({ store, playing, onClose }: Props) {
+export function HistoryScreen({ store, playing, people, onClose }: Props) {
   const [games] = useState(() => listGames(store).filter(({ at }) => at !== playing));
   const [openAt, setOpenAt] = useState<number | null>(null);
+  const [stats, setStats] = useState(false);
   const open = games.find(({ at }) => at === openAt);
 
-  // A game opens at its top, and closing it returns to the same place in the list.
+  // A game or the stats open at the top, and closing them returns to the same place in the list.
   const listScroll = useRef(0);
-  useLayoutEffect(() => window.scrollTo(0, openAt === null ? listScroll.current : 0), [openAt]);
+  const listed = openAt === null && !stats;
+  useLayoutEffect(() => window.scrollTo(0, listed ? listScroll.current : 0), [listed]);
 
   if (open?.game) return <Match at={open.at} {...open.game} onClose={() => setOpenAt(null)} />;
+  if (stats) return <StatsScreen saved={games} people={people} onClose={() => setStats(false)} />;
   return (
     <main class="history">
       <div class="title">
@@ -36,6 +42,18 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
         </button>
       </div>
       {games.length === 0 && <p class="note">No past games on this phone yet.</p>}
+      {games.length > 0 && (
+        <button
+          type="button"
+          class="wide"
+          onClick={() => {
+            listScroll.current = window.scrollY;
+            setStats(true);
+          }}
+        >
+          Stats
+        </button>
+      )}
       <ul>
         {games.map(({ at, game }) => (
           <li key={at}>
