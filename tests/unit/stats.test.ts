@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { change, enrol } from '../../src/people';
-import { oddsFor, mississippiMarbles, replay, type EventLog } from '../../src/rules';
-import { averageBank, bustRate, playerStats, total, winRate } from '../../src/stats';
+import { bustChance, exactWelfare, mississippiMarbles, outcomesFor, replay, type EventLog } from '../../src/rules';
+import { averageBank, bustRate, givenPerGame, playerStats, stolenPerGame, total, winRate } from '../../src/stats';
 import { anySteal, Game } from './rules/game';
 import version1 from './rules/saved/version1.json' with { type: 'json' };
 
@@ -63,6 +63,34 @@ describe('playerStats', () => {
     expect(playerStats([saved(later)], people).length).toBe(2_000);
   });
 
+  it('counts only a player’s own throws in the average bank, whoever ends up with the points', () => {
+    // B takes A's 600 and adds 100, then A wins from scratch.
+    const steal = new Game(short, two).press('6 bank steal 0 bank 7 bank bust');
+    expect(sums('A', steal)).toMatchObject({ banks: 2, banked: 2_600, stealGames: 1, stolen: 0, lost: 600 });
+    expect(sums('B', steal)).toMatchObject({ banks: 1, banked: 100, stolen: 600, lost: 0 });
+    // Riding takes the points on too, but nobody loses them.
+    const ride = { ...short, leftoverDice: 'ride', rideOpeningTurns: true } as const;
+    const rode = new Game(ride, two).press('6 bank steal 0 bank 7 bank bust');
+    expect(sums('B', rode)).toMatchObject({ banks: 1, banked: 100, stealGames: 0, stolen: 0 });
+    expect(sums('A', rode)).toMatchObject({ lost: 0 });
+    // A steal that busts takes nothing.
+    const failed = new Game(short, two).press('6 bank steal bust 7 bank bust');
+    expect(sums('A', failed)).toMatchObject({ lost: 0, stealGames: 1 });
+  });
+
+  it('adds up gifts, and averages steals and gifts over only the games that allowed them', () => {
+    const exact = { ...exactWelfare, target: 1_000, openingScore: 0 };
+    // A goes over and B gets the points, then lands on the target.
+    const gift = new Game(exact, two).press('6 bank bust 5 bank 5 bank');
+    const a = sums('A', gift, new Game(short, two).press('7 bank bust'));
+    expect(a).toMatchObject({ games: 2, giftGames: 1, given: 500, received: 0, stealGames: 1 });
+    expect(givenPerGame(a)).toBe(500);
+    expect(stolenPerGame(a)).toBe(0);
+    const b = sums('B', gift);
+    expect(b).toMatchObject({ wins: 1, given: 0, received: 500, banked: 500 });
+    expect(stolenPerGame(b)).toBeNull();
+  });
+
   it('keeps tiebreak turns out of the averages', () => {
     const game = new Game({ target: 500 }, two).press('1 bank 1 bank').press('0 bank bust');
     expect(game.state.phase).toBe('over');
@@ -74,13 +102,13 @@ describe('playerStats', () => {
     for (const { games } of players) {
       const t = total(games);
       expect(t.busts + t.banks).toBeLessThanOrEqual(t.turns);
-      expect(t.goodChoices).toBeLessThanOrEqual(t.choices);
     }
   });
 });
 
 describe('luck', () => {
-  const { bust } = oddsFor(mississippiMarbles);
+  const outcomes = outcomesFor(mississippiMarbles);
+  const bust = (dice: number) => bustChance(outcomes[dice]!);
 
   it('compares busts with the odds for the dice thrown', () => {
     // A throws 6, 5 and 4 dice, then 6. B throws 6, then takes the 3 dice left with A's points.
@@ -95,7 +123,7 @@ describe('luck', () => {
 
   it('leaves out a game where Next wasn’t pressed', () => {
     const without = new Game(short, two).press('0 bust 0 next bust 7 bank bust');
-    expect(sums('A', without)).toMatchObject({ turns: 2, throws: 0, choices: 0 });
+    expect(sums('A', without)).toMatchObject({ turns: 2, throws: 0 });
     expect(sums('A', new Game(short, two).press('7 bank bust')).throws).toBe(0);
   });
 
@@ -104,40 +132,14 @@ describe('luck', () => {
       sums('A', new Game({ ...short, target: 9_000 }, two).press(`${keys} 0 next bust 7 7 7 7 7 bank bust`));
     for (const next of ['', ' next']) {
       const a = at(`7${next} 0 next bust`);
-      expect(a).toMatchObject({ throws: 8, thrownBusts: 1, choices: 6 });
+      expect(a).toMatchObject({ throws: 8, thrownBusts: 1 });
       expect(a.expectedBusts).toBeCloseTo(7 * bust(6) + bust(5));
-      expect(at(`7${next} bust`)).toMatchObject({ throws: 7, thrownBusts: 1, choices: 5 });
+      expect(at(`7${next} bust`)).toMatchObject({ throws: 7, thrownBusts: 1 });
     }
   });
 
   it('counts four 2s as a throw that scored', () => {
     const game = new Game(short, two).press('2 * bust 0 next bust 7 bank bust');
     expect(sums('A', game)).toMatchObject({ busts: 0, turns: 2, throws: 2, thrownBusts: 0 });
-  });
-});
-
-describe('skill', () => {
-  const calm = { ...short, target: 4_000, leftoverDice: 'none' } as const;
-  /** Enough to win, and to show that Next is being pressed. */
-  const end = ' 7 next 7 next 0 bank bust';
-
-  it('judges each choice between banking and throwing again', () => {
-    const judged = (keys: string) => {
-      const { choices, goodChoices } = sums('A', new Game(calm, two).press(keys + ' bust' + end));
-      const rest = sums('A', new Game(calm, two).press('bust bust' + end));
-      return [choices - rest.choices, goodChoices - rest.goodChoices];
-    };
-    expect(judged('bust')).toEqual([0, 0]);
-    // 1,000 with two dice left is worth banking, and 100 with five dice isn't.
-    expect(judged('1 * bank')).toEqual([1, 1]);
-    expect(judged('1 * next bust')).toEqual([1, 0]);
-    expect(judged('0 next bust')).toEqual([1, 1]);
-    expect(judged('0 bank')).toEqual([1, 0]);
-  });
-
-  it('skips turns without a real choice', () => {
-    // Not enough to open yet, then enough to win.
-    const game = new Game({ ...calm, openingScore: 700, target: 2_000 }, two);
-    expect(sums('A', game.press('0 next bust bust 7 bank bust')).choices).toBe(0);
   });
 });

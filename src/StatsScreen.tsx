@@ -1,8 +1,19 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { points } from './describe';
 import type { People } from './people';
-import { averageBank, bustRate, playerStats, total, winRate } from './stats';
-import type { PlayerStats, Tally } from './stats';
+import {
+  averageBank,
+  bustRate,
+  givenPerGame,
+  lostPerGame,
+  playerStats,
+  receivedPerGame,
+  stolenPerGame,
+  total,
+  winRate,
+} from './stats';
+import type { SkillProgress, SkillRequest } from './skillWorker';
+import type { PlayedGame, PlayerStats, Tally } from './stats';
 import type { SavedGame } from './storage';
 import { Trend } from './Trend';
 
@@ -91,6 +102,13 @@ const TRENDS = [
   { label: 'Bust rate', figure: bustRate, show: percent, top: 1 },
 ];
 
+const SWAPS = [
+  { label: 'Points stolen', figure: stolenPerGame },
+  { label: 'Lost to steals', figure: lostPerGame },
+  { label: 'Gifts given', figure: givenPerGame },
+  { label: 'Gifts received', figure: receivedPerGame },
+];
+
 function Player({ name, games, onClose }: PlayerStats & { onClose: () => void }) {
   // The game picked on the charts, or null for all of them.
   const [picked, setPicked] = useState<number | null>(null);
@@ -142,9 +160,30 @@ function Player({ name, games, onClose }: PlayerStats & { onClose: () => void })
           <p class="note">Each dot is a game. The line is the average of the latest 10.</p>
         )}
       </section>
+      <Swaps sum={sum} game={game} />
       <Luck sum={sum} />
-      <Skill sum={sum} />
+      <Skill games={games} />
     </main>
+  );
+}
+
+/** Points that changed hands. A figure is left out if no game's settings allowed it. */
+function Swaps({ sum, game }: { sum: Tally; game: Tally | null }) {
+  const shown = SWAPS.filter(({ figure }) => figure(sum) !== null);
+  if (!shown.length) return null;
+  return (
+    <section class="swaps" aria-label="Steals and gifts">
+      <h2>{shown.length === SWAPS.length ? 'Steals and gifts' : stolenPerGame(sum) === null ? 'Gifts' : 'Steals'}</h2>
+      <dl>
+        {shown.map(({ label, figure }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{average(figure(game ?? sum))}</dd>
+          </div>
+        ))}
+      </dl>
+      {!game && <p class="note">Average points a game, from the games that allowed it.</p>}
+    </section>
   );
 }
 
@@ -168,16 +207,27 @@ function Luck({ sum }: { sum: Tally }) {
   );
 }
 
-function Skill({ sum: { choices, goodChoices } }: { sum: Tally }) {
+function Skill({ games }: { games: readonly PlayedGame[] }) {
+  const [rated, setRated] = useState<SkillProgress | null>(null);
+  useEffect(() => {
+    const worker = new Worker(new URL('./skillWorker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<SkillProgress>) => setRated(data);
+    worker.postMessage(games.map(({ log, seats }): SkillRequest => ({ log, seats })));
+    return () => worker.terminate();
+  }, [games]);
+
+  const { choices, good, games: done } = rated ?? { choices: 0, good: 0, games: 0 };
+  const text =
+    done < games.length
+      ? `Working it out: ${done} of ${count(games.length, 'game')}.`
+      : choices
+        ? `Made the choice more likely to win ${points(good)} of the ${count(choices, 'time')} it mattered: to bank or throw again, and to steal or start fresh. This is an estimate, under each game’s own rules.`
+        : NEEDS_NEXT;
   return (
     <section class="verdict" aria-label="Skill">
       <h2>Skill</h2>
-      {choices > 0 && <strong>{percent(goodChoices / choices)}</strong>}
-      <p class="note">
-        {choices > 0
-          ? `Made the better choice, to bank or throw again, ${points(goodChoices)} of ${count(choices, 'time')}. This is an estimate from the points and dice left.`
-          : NEEDS_NEXT}
-      </p>
+      {done === games.length && choices > 0 && <strong>{percent(good / choices)}</strong>}
+      <p class="note">{text}</p>
     </section>
   );
 }

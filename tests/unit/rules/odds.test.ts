@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { mississippiMarbles, oddsFor, type Settings } from '../../../src/rules';
+import { bustChance, mississippiMarbles, outcomesFor, type Settings } from '../../../src/rules';
 
-const odds = (changes: Partial<Settings> = {}) => oddsFor({ ...mississippiMarbles, ...changes });
+const odds = (changes: Partial<Settings> = {}) => {
+  const outcomes = outcomesFor({ ...mississippiMarbles, ...changes });
+  return { bust: (dice: number) => bustChance(outcomes[dice]!) };
+};
 
 describe('the odds of a bust', () => {
   it('counts every throw that scores nothing', () => {
@@ -23,36 +26,32 @@ describe('the odds of a bust', () => {
   });
 });
 
-describe('banking or throwing again', () => {
-  const rolls = (total: number, dice: number, stealable = false, changes: Partial<Settings> = {}) => {
-    const { bank, roll } = odds(changes).choice(total, dice, stealable);
-    return roll > bank;
-  };
-
-  it('is worth the risk with many dice or few points', () => {
-    expect(rolls(200, 1)).toBe(true);
-    expect(rolls(600, 1)).toBe(false);
-    expect(rolls(600, 3)).toBe(false);
-    expect(rolls(600, 4)).toBe(true);
-    expect(rolls(3_000, 5)).toBe(false);
-    expect(rolls(3_000, 6)).toBe(true);
+describe('what a throw offers', () => {
+  it('lists every way to keep dice, with the chances adding up', () => {
+    const outcomes = outcomesFor(mississippiMarbles);
+    for (const all of outcomes.slice(1)) {
+      expect(all.reduce((sum, { chance }) => sum + chance, 0)).toBeCloseTo(1);
+    }
+    // A 1 and a 5: either one, or both.
+    const both = outcomes[2]!.find(({ keeps }) => keeps.length === 3)!;
+    expect(both.chance).toBeCloseTo(2 / 36);
+    expect(both.keeps).toEqual([
+      { dice: 1, points: 50 },
+      { dice: 1, points: 100 },
+      { dice: 2, points: 150 },
+    ]);
   });
 
-  it('works out a last die exactly when the turn is nearly over', () => {
-    // With so little to gain from six more dice, one die is worth its points and nothing else.
-    const dull = { single5: 0, single1: 100, straight: 0, threePairsOn: false };
-    const triples = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    const { choice } = odds({ ...dull, triples, fourTwosWipe: false });
-    // Any turn this big is banked, so throwing means a 1 in 6 chance of 100 more.
-    expect(choice(5_000, 1, false).roll).toBeCloseTo(5_100 / 6);
-    expect(choice(5_000, 1, false).bank).toBe(5_000);
-  });
-
-  it('allows for a steal, which leaving many dice invites', () => {
-    expect(rolls(3_000, 5, true)).toBe(true);
-    expect(rolls(600, 1, true)).toBe(false);
-    // The next player takes the points unless they bust straight away.
-    const { bust, choice } = odds();
-    expect(choice(3_000, 5, true).bank).toBeCloseTo(3_000 * bust(5));
+  it('scores a special combination only while it is on', () => {
+    const six = (changes: Partial<Settings>) =>
+      outcomesFor({ ...mississippiMarbles, fourTwosWipe: false, ...changes })[6]!;
+    const offers = (points: number, changes: Partial<Settings>) =>
+      six(changes)
+        .filter(({ keeps }) => keeps.some((k) => k.points === points))
+        .reduce((sum, { chance }) => sum + chance, 0);
+    // 300 throws are two different triples, and 1,234 is no other score.
+    expect(offers(1_234, { twoTriples: 1_234 })).toBe(0);
+    expect(offers(1_234, { twoTriples: 1_234, twoTriplesOn: true })).toBeCloseTo(300 / 6 ** 6);
+    expect(offers(1_234, { fullHouse: 1_234, fullHouseOn: true })).toBeGreaterThan(0);
   });
 });

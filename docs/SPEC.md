@@ -61,6 +61,7 @@ Presets for later (Exact / Welfare is built):
 
 - The 700 opening. Any bank is treated as valid.
 - Who may steal, including the optional mercy rule.
+- Going over an exact target: if the highest score that a throw allows would go over, the player must take it, bank and pass the points on. Otherwise they may keep any of the scoring dice, at least one, and throw the rest again.
 
 ## Tracker design
 
@@ -215,22 +216,25 @@ Opens from Match history. Nothing is saved for it: every figure is worked out fr
 
 - **Everyone:** games, win rate, average bank and bust rate, with whoever has played most first. Below them, the number of games and their average length, leaving out any wait of more than 10 minutes.
 - **One player:** tap a row for win rate, average bank and bust rate game by game, with a line through the average of the latest 10 games. Tap a chart, or use the arrows, to read one game.
+- **Steals and gifts:** points stolen, lost to steals, given and received, as an average for each game. A game counts only if its settings allowed steals, or gifts, during at least one turn. With no such game, the figures aren’t shown.
 - **Luck:** how often the player’s throws bust, compared with the odds for the number of dice thrown under that game’s settings. Within one standard deviation is “About even”.
-- **Skill:** how often the player made the better choice between banking and throwing again. It is an estimate.
+- **Skill:** how often the player made the choice more likely to win, out of the choices that mattered: to bank or throw again, and to steal (or ride) or start fresh. It is an estimate, under the settings in force for each turn.
 
 | Topic | How it is counted |
 | --- | --- |
 | Unfinished games | Left out |
 | Tiebreak turns | Left out, except for who won |
 | Shared win | A win for each |
-| Average bank | The whole turn total, including points stolen or ridden, even if they are stolen later. A bank that goes over an exact target isn’t counted |
+| Average bank | Only points from the player’s own throws that turn, without any stolen or ridden. Having them stolen later doesn’t lower it. A bank that goes over an exact target isn’t counted |
 | Four 2s | A turn, but not a bust |
 | Place handed over by a rename | The game and all its turns count for whoever holds the place at the end |
 | Removed players | The game doesn’t count for them |
 | Games for luck and skill | Only those where Next was pressed between throws. After hot dice it isn’t needed, since all six are thrown. A game is left out if over a tenth of the throws that can be checked show that it was missed |
-| Better choice | The one worth more points on average if the rest of the turn is played well. Up to 25 points apart, either is right |
-| Banking when the next player may steal | They are expected to steal whenever that is worth more to them than a fresh turn, and to succeed unless their first throw busts |
-| Choices left out of skill | Before there are enough points to open, once banking would reach the target, in the final round, and within 1,000 points of an exact target |
+| Chance of winning | Worked out in `src/rules/winChance.ts`. For every score, how likely a player who wants to finish soon is to reach the target in each number of turns. Those are raced against each other, with the last turns, exact target, gifts, wipes and opening score that the settings call for |
+| Choices that mattered | Those where the options were at least 1 percentage point apart in chance of winning. Closer calls aren’t rated |
+| Banking when the next player may steal or ride | They are expected to whenever it makes them more likely to win, and to succeed unless their first throw busts |
+| When a steal is rated | Only if the opening and mercy rules allow it, whether or not the player took it |
+| Choices left out of skill | Before there are enough points to open, once an exact target is reached or passed, in a tiebreak, and the last chance to steal after the final round |
 
 ## Tap-as-you-keep keying
 
@@ -391,6 +395,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Welfare gift lands exactly on the target | That player wins at once. If a split puts several there, they share the win |
 | Welfare gift would go over the target | Nobody gets the points. In a split, this is judged on each share |
 | Welfare gift to a player who hasn’t opened | They get the points and count as opened |
+| Throw that could go over an exact target | The highest score must be kept and banked. The players police it; stats assume it |
 | After a bank that goes over | Nothing to steal or ride |
 | Banked steal that goes over | If anyone can get the Welfare points, they do, and the player stolen from gets nothing. If nobody can, the steal fails like a bust and that player keeps the turn. The lowest player is found with the stolen points already taken away |
 | Leftover dice | None, Ride or Steal |
