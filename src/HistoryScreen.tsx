@@ -5,7 +5,7 @@ import { points, summary, winnerText } from './describe';
 import { colourOf } from './Plot';
 import { RankedScores } from './ResultScreen';
 import type { EventLog, GameState } from './rules';
-import { listGames, type Store } from './storage';
+import { deleteGame, listGames, type SavedGame, type Store } from './storage';
 import { turnLog, type LogEntry } from './turnLog';
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
 
 const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
-/** Past games, which can be looked at but not changed. */
+/** Past games. They can be looked at but not changed, and unfinished ones can be deleted. */
 export function HistoryScreen({ store, playing, onImport, onClose }: Props) {
   const [all, setAll] = useState(() => listGames(store));
   const games = all.filter(({ at }) => at !== playing);
@@ -31,6 +31,11 @@ export function HistoryScreen({ store, playing, onImport, onClose }: Props) {
   useLayoutEffect(() => window.scrollTo(0, openAt === null ? listScroll.current : 0), [openAt]);
 
   if (open?.game) return <Match at={open.at} {...open.game} onClose={() => setOpenAt(null)} />;
+  const remove = (at: number) => {
+    deleteGame(store, at);
+    setAll(listGames(store));
+  };
+  const unfinished = (game: SavedGame['game']) => !!game && game.state.phase !== 'over';
   return (
     <main class="history">
       <div class="title">
@@ -47,9 +52,12 @@ export function HistoryScreen({ store, playing, onImport, onClose }: Props) {
         }}
       />
       {games.length === 0 && <p class="note">No past games on this phone yet.</p>}
+      {games.some(({ game }) => unfinished(game)) && (
+        <p class="note">Swipe an unfinished game left to delete it for good.</p>
+      )}
       <ul>
         {games.map(({ at, game }) => (
-          <li key={at}>
+          <li key={at} class={unfinished(game) ? 'swipe' : ''}>
             <button
               type="button"
               class="saved"
@@ -63,6 +71,11 @@ export function HistoryScreen({ store, playing, onImport, onClose }: Props) {
               <span>{game ? game.state.players.map((p) => p.name).join(', ') : 'Still stored on this phone'}</span>
               <span>{dates.format(at)}</span>
             </button>
+            {unfinished(game) && (
+              <button type="button" class="bust" onClick={() => remove(at)}>
+                Delete
+              </button>
+            )}
           </li>
         ))}
       </ul>
