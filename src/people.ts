@@ -1,4 +1,4 @@
-import { steps, type EventLog, type NewPlayer } from './rules';
+import { steps, type EventLog, type GameState, type NewPlayer } from './rules';
 import { listGames, resaveGame, type Store } from './storage';
 
 /**
@@ -17,7 +17,7 @@ export type People = readonly Person[];
 /** A player in a game. Games from before the list have only the name. */
 export type Seat = Omit<NewPlayer, 'id'>;
 
-const PEOPLE = 'marbles.people';
+export const PEOPLE = 'marbles.people';
 
 /** Everyone, by name. */
 export const everyone = (people: People): Person[] =>
@@ -107,6 +107,41 @@ export function merge(store: () => Store, people: People, id: string, into: Pers
   return savePeople(store, left) ? left : null;
 }
 
+/** Everyone in these games, under the first name found for each. */
+export function seated(games: readonly GameState[]): Person[] {
+  const people = new Map<string, Person>();
+  for (const seat of games.flatMap((game) => game.players)) {
+    const id = seatId(seat);
+    if (!people.has(id)) people.set(id, { id, name: seat.name });
+  }
+  return [...people.values()];
+}
+
+/**
+ * Adds people from another phone, with games they are in. Everyone here stays as
+ * they are. Someone new whose name is taken is that person, and gets their places
+ * in the games, unless the two have played each other: then they get a new name.
+ */
+export function adopt(
+  here: People,
+  others: People,
+  games: readonly EventLog[],
+): { people: People; games: readonly EventLog[] } {
+  let people = here;
+  for (const other of others) {
+    if (people.some((p) => p.id === other.id)) continue;
+    const same = named(people, other.name);
+    if (same && !opponents(games, other.id).has(same.id)) {
+      games = games.map((log) => reseat(log, other.id, same));
+      continue;
+    }
+    let { name } = other;
+    for (let n = 2; named(people, name); n++) name = `${other.name} ${n}`;
+    people = [...people, { ...other, name }];
+  }
+  return { people, games };
+}
+
 export const isPeople = (value: unknown): value is People =>
   Array.isArray(value) &&
   value.every((p) => typeof p?.id === 'string' && typeof p.name === 'string');
@@ -119,14 +154,8 @@ export function loadPeople(store: () => Store): People {
   } catch {
     // Blocked or damaged. The games still know who played.
   }
-  const people: Person[] = [];
-  for (const { game } of listGames(store)) {
-    for (const seat of game?.state.players ?? []) {
-      const id = seatId(seat);
-      // The newest game comes first, so its spelling is the one kept.
-      if (!people.some((p) => p.id === id)) people.push({ id, name: seat.name });
-    }
-  }
+  // The newest game comes first, so its spelling is the one kept.
+  const people = seated(listGames(store).flatMap(({ game }) => (game ? [game.state] : [])));
   if (people.length) savePeople(store, people);
   return people;
 }

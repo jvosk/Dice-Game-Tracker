@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { BackupButtons } from './BackupButtons';
 import { ChartScreen } from './ChartScreen';
 import { points, summary, winnerText } from './describe';
 import type { People } from './people';
@@ -14,14 +15,17 @@ interface Props {
   /** When the game now being played started. It is left out, since it isn't a past game. */
   playing: number | null;
   people: People;
+  /** Called after an import, which may have added to the game now being played. */
+  onImport: () => void;
   onClose: () => void;
 }
 
 const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Past games, which can be looked at but not changed. */
-export function HistoryScreen({ store, playing, people, onClose }: Props) {
-  const [games] = useState(() => listGames(store).filter(({ at }) => at !== playing));
+export function HistoryScreen({ store, playing, people, onImport, onClose }: Props) {
+  const [all, setAll] = useState(() => listGames(store));
+  const games = all.filter(({ at }) => at !== playing);
   const [openAt, setOpenAt] = useState<number | null>(null);
   const [stats, setStats] = useState(false);
   const open = games.find(({ at }) => at === openAt);
@@ -41,7 +45,6 @@ export function HistoryScreen({ store, playing, people, onClose }: Props) {
           Back
         </button>
       </div>
-      {games.length === 0 && <p class="note">No past games on this phone yet.</p>}
       {games.length > 0 && (
         <button
           type="button"
@@ -54,6 +57,14 @@ export function HistoryScreen({ store, playing, people, onClose }: Props) {
           Stats
         </button>
       )}
+      <BackupButtons
+        store={store}
+        onImport={() => {
+          setAll(listGames(store));
+          onImport();
+        }}
+      />
+      {games.length === 0 && <p class="note">No past games on this phone yet.</p>}
       <ul>
         {games.map(({ at, game }) => (
           <li key={at}>

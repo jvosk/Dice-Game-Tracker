@@ -8,7 +8,7 @@ import { complete, replay, type EventLog, type GameState, type Settings } from '
 const CURRENT = 'marbles.current';
 const DRAFT = 'marbles.setup';
 const GAME = 'marbles.game.';
-const gameKey = (log: EventLog) => `${GAME}${log[0]!.at}`;
+export const gameKey = (log: EventLog) => `${GAME}${log[0]!.at}`;
 
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
