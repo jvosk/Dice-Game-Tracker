@@ -56,9 +56,10 @@ const newTurn: TurnState = {
   fourTwos: false,
 };
 
-const newPlayer = ({ id, name }: NewPlayer, colour: number): PlayerState => ({
+const newPlayer = ({ id, name, person }: NewPlayer, colour: number): PlayerState => ({
   id,
   name,
+  ...(person !== undefined && { person }),
   score: 0,
   onBoard: false,
   turnsOnBoard: 0,
@@ -250,7 +251,7 @@ function apply(game: Game, event: Request): void {
       game.players = [...game.players, newPlayer(event.player, freeColour(game.players))];
       return;
     case 'renamePlayer':
-      return updatePlayer(game, event.playerId, () => ({ name: event.name }));
+      return updatePlayer(game, event.playerId, () => ({ name: event.name, person: event.person }));
     case 'removePlayer':
       return removePlayer(game, event.playerId);
   }

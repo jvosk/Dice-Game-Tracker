@@ -23,7 +23,7 @@ describe('games saved under rules version 1', () => {
 });
 
 describe('the rules version', () => {
-  const log = startLog(['Ann', 'Ben'], 5_000, 1);
+  const log = startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 1);
 
   it('is stamped on a new game', () => {
     expect(log[0]).toMatchObject({ type: 'start', rulesVersion: RULES_VERSION });
