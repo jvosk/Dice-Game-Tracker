@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addRequest, addUndo, nextPlayerId, startLog } from '../../src/log';
-import { listGames, loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
+import { deleteGame, listGames, loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
 import { memory } from './memory';
 
 describe('the log', () => {
@@ -53,6 +53,14 @@ describe('storage', () => {
     const games = listGames(open);
     expect(games.map((saved) => saved.at)).toEqual([11, 10, 9]);
     expect(games.map((saved) => saved.game?.state.players.length)).toEqual([2, undefined, 2]);
+  });
+
+  it('deletes only the game it is given', () => {
+    const { data, open } = memory();
+    for (const at of [1, 10, 11]) saveGame(open, startLog(['Ann', 'Ben'], 5_000, at));
+    deleteGame(open, 1);
+    expect(listGames(open).map((saved) => saved.at)).toEqual([11, 10]);
+    expect(data.get('marbles.current')).toBe('marbles.game.11');
   });
 
   it('reports a refused save', () => {

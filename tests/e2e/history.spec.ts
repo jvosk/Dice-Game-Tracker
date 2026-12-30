@@ -4,6 +4,7 @@ import type { EventLog } from '../../src/rules';
 import { noSideways, open, press } from './page';
 import version1 from '../unit/rules/saved/version1.json' with { type: 'json' };
 
+const current = (page: Page) => page.getByRole('heading', { level: 1 });
 const games = (page: Page) => page.locator('.saved');
 const saved = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
 
@@ -94,5 +95,38 @@ test('the game being played joins the history once it ends or is replaced', asyn
   await expect(games(page).last()).toContainText('Not finished');
   await games(page).last().tap();
   await expect(page.getByTestId('log')).toHaveText('Ann was on 500, not banked');
-  await expect(page.getByRole('button')).toHaveText(['Back', 'Score chart']);
+  await expect(page.getByRole('button')).toHaveText(['Back', 'Score chart', 'Delete game']);
+});
+
+test('an unfinished game can be deleted after confirming, but a finished one can’t', async ({ page }) => {
+  const finished = version1[0]!.log;
+  await saveGames(page, [finished, finished.slice(0, 20), finished.slice(0, 1)]);
+  const before = await saved(page);
+  await open(page, 'History');
+  await games(page).last().tap();
+  await expect(page.getByRole('button', { name: 'Delete game' })).toHaveCount(0);
+  await open(page, 'Back');
+
+  // A double tap asks, but doesn't delete.
+  await games(page).nth(1).tap();
+  await expect(current(page)).toHaveText('Not finished');
+  const box = (await page.getByRole('button', { name: 'Delete game' }).boundingBox())!;
+  for (let i = 0; i < 2; i++) {
+    await page.touchscreen.tap(box.x + box.width * 0.75, box.y + box.height / 2);
+  }
+  await expect(page.getByRole('alert')).toContainText('can’t be recovered');
+  await noSideways(page);
+  await shot(page, 'delete');
+  await open(page, 'Keep');
+  await expect(page.getByRole('button', { name: 'Delete game' })).toBeVisible();
+  expect(await saved(page)).toBe(before);
+
+  await open(page, 'Delete game');
+  await open(page, 'Delete');
+  await expect(games(page)).toHaveCount(2);
+  await expect(games(page).first()).toContainText('Dec 3, 2026');
+  await expect(games(page).last()).toContainText('Dec 1, 2026');
+  await page.reload();
+  await open(page, 'History');
+  await expect(games(page)).toHaveCount(2);
 });

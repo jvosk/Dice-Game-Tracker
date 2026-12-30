@@ -733,6 +733,19 @@ select {
   gap: 0;
 }
 
+.confirm p {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.confirm div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .log li {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto 60px;

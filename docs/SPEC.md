@@ -180,7 +180,7 @@ Plot banked score by turn number, one solid line per player, with busts as an op
 
 Lists every game saved on the phone, newest first, with its result, players and start time. It opens from the setup, result and settings screens. The game being played is left out until it ends or is replaced.
 
-Opening a game shows its rules, scores, score chart and a turn-by-turn log. Nothing can be changed, and an unfinished game can’t be resumed.
+Opening a game shows its rules, scores, score chart and a turn-by-turn log. Nothing can be changed, and an unfinished game can’t be resumed. An unfinished game can be deleted for good, after a confirmation; a finished one can’t be deleted.
 
 - The log lists each turn’s kept dice, result and the score straight after it, with who points were stolen from or given to. Changes to settings and players appear between the turns. Undone presses are left out.
 - A game that can’t be replayed is still listed, but can’t be opened. It stays stored.

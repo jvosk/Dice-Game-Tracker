@@ -63,6 +63,11 @@ function readGame(saved: string): SavedGame['game'] {
   }
 }
 
+/** Removes a game for good. The history only offers this for unfinished games. */
+export function deleteGame(store: () => Store, at: number): void {
+  store().removeItem(`${GAME}${at}`);
+}
+
 /** Returns false if the browser refused, for example because storage is full. */
 export function saveGame(store: () => Store, log: EventLog): boolean {
   try {
