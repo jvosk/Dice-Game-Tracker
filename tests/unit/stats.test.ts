@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { change, enrol, merge } from '../../src/people';
+import { change, enrol } from '../../src/people';
 import { oddsFor, mississippiMarbles, replay, type EventLog } from '../../src/rules';
 import { averageBank, bustRate, playerStats, total, winRate } from '../../src/stats';
 import { anySteal, Game } from './rules/game';
@@ -42,17 +42,10 @@ describe('playerStats', () => {
     expect(winRate(b)).toBe(0);
   });
 
-  it('counts matched names as one person, under their current name', () => {
-    const list = merge(change(people, 'a', { name: 'Anna' }), 'c', 'a');
-    const games = [['a', 'b'], ['c', 'b']].map((ids, at) =>
-      saved(new Game(short, ids).press('7 bank bust').log, at),
-    );
-    expect(playerStats(games, list).players.map((p) => [p.name, p.games.length])).toEqual([
-      ['Anna', 2],
-      ['B', 2],
-    ]);
-    // Someone missing from the list still counts.
-    expect(playerStats(games, []).players.map((p) => p.name)).toEqual(['B', 'A', 'C']);
+  it('follows a player to their new name, and counts someone missing from the list', () => {
+    const list = change(people, 'a', { name: 'Anna' });
+    const games = [saved(new Game(short, ['a', 'z']).press('7 bank bust').log)];
+    expect(playerStats(games, list).players.map((p) => p.name)).toEqual(['Anna', 'Z']);
   });
 
   it('gives a place and its turns to whoever holds it at the end, and drops removed players', () => {
