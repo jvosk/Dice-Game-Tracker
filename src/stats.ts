@@ -1,6 +1,7 @@
 import { whoIs, type People } from './people';
-import { DICE, isExact, oddsFor, steps } from './rules';
-import type { GameEvent, GameState, Odds, PlayerId, Settings, Step } from './rules';
+import { bustChance, DICE, isExact, outcomesFor, steps } from './rules';
+import type { EventLog, GameEvent, PlayerId, Settings, Step } from './rules';
+import { throwsKnown } from './skill';
 import type { SavedGame } from './storage';
 
 /** What a player did, as sums, so that several games add up. */
@@ -26,14 +27,14 @@ export interface Tally {
   /** How many of those throws the odds say would bust, and the variance of that. */
   expectedBusts: number;
   variance: number;
-  /** Times it was worth weighing up banking against throwing again. */
-  choices: number;
-  goodChoices: number;
 }
 
 export interface PlayedGame extends Tally {
   /** When it started. */
   at: number;
+  log: EventLog;
+  /** The player's places in it, usually one. */
+  seats: PlayerId[];
 }
 
 export interface PlayerStats {
@@ -53,12 +54,6 @@ export interface Stats {
 
 /** A longer wait than this between two presses is a break, not play. */
 const BREAK = 10 * 60_000;
-/** Next was forgotten so often that the throws in a game can't be trusted. */
-const MISSED = 0.1;
-/** A choice that costs no more than this many points on average is a close call, not a mistake. */
-const CLOSE = 25;
-/** This close to an exact target, going over matters more than the points in a turn. */
-const NEAR_EXACT = 1_000;
 
 const nothing: Tally = {
   games: 0,
@@ -77,8 +72,6 @@ const nothing: Tally = {
   thrownBusts: 0,
   expectedBusts: 0,
   variance: 0,
-  choices: 0,
-  goodChoices: 0,
 };
 
 export function total(tallies: readonly Tally[]): Tally {
@@ -104,12 +97,13 @@ export const receivedPerGame = (t: Tally) => share(t.received, t.giftGames);
 /** Everyone's stats from the finished games. Nothing is saved; it is all worked out here. */
 export function playerStats(saved: readonly SavedGame[], people: People): Stats {
   const players = new Map<string, PlayerStats>();
-  const odds = new Map<string, Odds>();
-  const oddsOf = (settings: Settings): Odds => {
+  const chances = new Map<string, number[]>();
+  /** The chance of a bust under these settings, by dice thrown. */
+  const bustsOf = (settings: Settings): number[] => {
     // The target doesn't change what the dice do.
     const key = JSON.stringify({ ...settings, target: 0 });
-    const found = odds.get(key) ?? oddsFor(settings);
-    odds.set(key, found);
+    const found = chances.get(key) ?? outcomesFor(settings).map(bustChance);
+    chances.set(key, found);
     return found;
   };
 
@@ -124,7 +118,7 @@ export function playerStats(saved: readonly SavedGame[], people: People): Stats 
     });
 
     const all = steps(log);
-    const tallies = tallyGame(all, oddsOf);
+    const tallies = tallyGame(all, bustsOf);
     // The settings can change during a game, so one turn is enough.
     const turns = all.filter(({ event, before }) => endsTurn(event) && !before.tiebreak);
     const steals = turns.some(({ before }) => before.settings.leftoverDice === 'steal');
@@ -136,6 +130,8 @@ export function playerStats(saved: readonly SavedGame[], people: People): Stats 
       const played = {
         ...total(own.map((player) => tallies.get(player.id) ?? nothing)),
         at,
+        log,
+        seats: own.map((player) => player.id),
         games: 1,
         stealGames: steals ? 1 : 0,
         giftGames: gifts ? 1 : 0,
@@ -158,7 +154,7 @@ export function playerStats(saved: readonly SavedGame[], people: People): Stats 
 const endsTurn = ({ type }: GameEvent) => type === 'bank' || type === 'bust';
 
 /** What each seat did in regular turns. A tiebreak is left out, since there a bust just concedes. */
-function tallyGame(all: readonly Step[], oddsOf: (settings: Settings) => Odds) {
+function tallyGame(all: readonly Step[], bustsOf: (settings: Settings) => number[]) {
   const tallies = new Map<PlayerId, Tally>();
   const tallyOf = (id: PlayerId): Tally => {
     const tally = tallies.get(id) ?? { ...nothing };
@@ -166,7 +162,7 @@ function tallyGame(all: readonly Step[], oddsOf: (settings: Settings) => Odds) {
     return tally;
   };
   const known = throwsKnown(all);
-  let odds: Odds | null = null;
+  let chances: number[] = [];
   let settings: Settings | null = null;
 
   for (const { event, before, after } of all) {
@@ -197,62 +193,19 @@ function tallyGame(all: readonly Step[], oddsOf: (settings: Settings) => Odds) {
     if (!known || turn.fourTwos) continue;
     if (before.settings !== settings) {
       settings = before.settings;
-      odds = oddsOf(settings);
+      chances = bustsOf(settings);
     }
     const busted = event.type === 'bust';
     // Going on after hot dice is a new throw, whether or not Next was pressed.
     const hot = turn.last === 'meld' && turn.diceLeft === DICE;
     const scored = event.type === 'meld' && (turn.last !== 'meld' || hot);
     if (scored || busted) {
-      const chance = odds!.bust(turn.diceLeft);
+      const chance = chances[turn.diceLeft]!;
       tally.throws++;
       if (busted) tally.thrownBusts++;
       tally.expectedBusts += chance;
       tally.variance += chance * (1 - chance);
     }
-    const rolled = event.type === 'next' || (turn.last === 'meld' && (scored || busted));
-    if ((rolled || event.type === 'bank') && isChoice(before)) {
-      const { bank, roll } = odds!.choice(turn.total, turn.diceLeft, canBeStolen(before));
-      tally.choices++;
-      if (rolled ? roll >= bank - CLOSE : bank >= roll - CLOSE) tally.goodChoices++;
-    }
   }
   return tallies;
-}
-
-/**
- * Whether Next was pressed between throws, judged by the times it shows either way:
- * a bust straight after a meld. After hot dice it isn't needed, as all six are thrown.
- */
-function throwsKnown(all: readonly Step[]): boolean {
-  let pressed = 0;
-  let missed = 0;
-  for (const { event, before } of all) {
-    if (event.type === 'next') pressed++;
-    if (event.type !== 'bust' || before.turn.last !== 'meld' || before.turn.fourTwos) continue;
-    if (before.turn.diceLeft < DICE) missed++;
-  }
-  return pressed > 0 && missed <= MISSED * (pressed + missed);
-}
-
-/**
- * Whether banking and throwing again can be compared by points alone. That isn't
- * so before there is enough to open, or once the end of the game is in reach.
- */
-function isChoice({ phase, players, currentPlayerId, settings, turn }: GameState): boolean {
-  const { score, onBoard } = players.find((p) => p.id === currentPlayerId)!;
-  if (phase !== 'play' || (!onBoard && turn.total < settings.openingScore)) return false;
-  const gap = settings.target - score - turn.total;
-  return gap > (settings.targetMode === 'exact' ? NEAR_EXACT : 0);
-}
-
-/** Whether the next player may steal this turn's points if they are banked. */
-function canBeStolen({ players, currentPlayerId, settings }: GameState): boolean {
-  if (settings.leftoverDice !== 'steal') return false;
-  const seat = players.findIndex((p) => p.id === currentPlayerId);
-  const { onBoard, turnsOnBoard } = players[seat]!;
-  if (!onBoard && !settings.stealOpeningTurns) return false;
-  // Otherwise only the mercy rule lets them, which will count this turn too.
-  const mercy = onBoard && turnsOnBoard + 1 >= settings.mercyTurns;
-  return players[(seat + 1) % players.length]!.onBoard || mercy;
 }

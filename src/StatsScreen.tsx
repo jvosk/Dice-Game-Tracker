@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { points } from './describe';
 import type { People } from './people';
 import {
@@ -12,7 +12,8 @@ import {
   total,
   winRate,
 } from './stats';
-import type { PlayerStats, Tally } from './stats';
+import type { SkillProgress, SkillRequest } from './skillWorker';
+import type { PlayedGame, PlayerStats, Tally } from './stats';
 import type { SavedGame } from './storage';
 import { Trend } from './Trend';
 
@@ -161,7 +162,7 @@ function Player({ name, games, onClose }: PlayerStats & { onClose: () => void })
       </section>
       <Swaps sum={sum} game={game} />
       <Luck sum={sum} />
-      <Skill sum={sum} />
+      <Skill games={games} />
     </main>
   );
 }
@@ -206,16 +207,27 @@ function Luck({ sum }: { sum: Tally }) {
   );
 }
 
-function Skill({ sum: { choices, goodChoices } }: { sum: Tally }) {
+function Skill({ games }: { games: readonly PlayedGame[] }) {
+  const [rated, setRated] = useState<SkillProgress | null>(null);
+  useEffect(() => {
+    const worker = new Worker(new URL('./skillWorker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<SkillProgress>) => setRated(data);
+    worker.postMessage(games.map(({ log, seats }): SkillRequest => ({ log, seats })));
+    return () => worker.terminate();
+  }, [games]);
+
+  const { choices, good, games: done } = rated ?? { choices: 0, good: 0, games: 0 };
+  const text =
+    done < games.length
+      ? `Working it out: ${done} of ${count(games.length, 'game')}.`
+      : choices
+        ? `Made the choice more likely to win ${points(good)} of the ${count(choices, 'time')} it mattered: to bank or throw again, and to steal or start fresh. This is an estimate, under each game’s own rules.`
+        : NEEDS_NEXT;
   return (
     <section class="verdict" aria-label="Skill">
       <h2>Skill</h2>
-      {choices > 0 && <strong>{percent(goodChoices / choices)}</strong>}
-      <p class="note">
-        {choices > 0
-          ? `Made the better choice, to bank or throw again, ${points(goodChoices)} of ${count(choices, 'time')}. This is an estimate from the points and dice left.`
-          : NEEDS_NEXT}
-      </p>
+      {done === games.length && choices > 0 && <strong>{percent(good / choices)}</strong>}
+      <p class="note">{text}</p>
     </section>
   );
 }
