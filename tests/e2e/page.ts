@@ -18,3 +18,14 @@ export const noSideways = async (page: Page) =>
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
+
+/** Types new names on the setup screen, or in the settings during a game. */
+export async function addPlayers(page: Page, ...names: string[]) {
+  for (const name of names) {
+    await page.getByLabel('New player').fill(name);
+    await open(page, 'Add');
+  }
+}
+
+/** The names on the setup screen, in seat order. */
+export const seats = (page: Page) => page.locator('ol .name');

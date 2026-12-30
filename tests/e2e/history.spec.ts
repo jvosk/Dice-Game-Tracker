@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { noSideways, open, press } from './page';
+import { addPlayers, noSideways, open, press } from './page';
 import version1 from '../unit/rules/saved/version1.json' with { type: 'json' };
 
 const games = (page: Page) => page.locator('.saved');
@@ -21,11 +21,11 @@ async function saveOldGames(page: Page, logs: object[][]) {
 
 test('with no past games, the history says so and leaves the setup alone', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Player 1', { exact: true }).fill('Ann');
+  await page.getByLabel('New player').fill('Ann');
   await open(page, 'History');
   await expect(page.getByText('No past games')).toBeVisible();
   await open(page, 'Back');
-  await expect(page.getByLabel('Player 1', { exact: true })).toHaveValue('Ann');
+  await expect(page.getByLabel('New player')).toHaveValue('Ann');
 });
 
 test('games saved before the version stamp are listed, and open without changing', async ({ page }) => {
@@ -70,8 +70,7 @@ test('closing a game returns to the same place in the list', async ({ page }) =>
 
 test('the game being played joins the history once it ends or is replaced', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Player 1', { exact: true }).fill('Ann');
-  await page.getByLabel('Player 2', { exact: true }).fill('Ben');
+  await addPlayers(page, 'Ann', 'Ben');
   await page.getByLabel('Points to win').fill('1000');
   await open(page, 'Start game');
   await press(page, '111');

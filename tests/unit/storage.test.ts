@@ -1,23 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { addRequest, addUndo, nextPlayerId, startLog } from '../../src/log';
 import { listGames, loadDraft, loadGame, saveDraft, saveGame, type Store } from '../../src/storage';
-
-function memory() {
-  const data = new Map<string, string>();
-  const store: Store = {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => void data.set(key, value),
-    removeItem: (key) => void data.delete(key),
-    key: (index) => [...data.keys()][index] ?? null,
-    get length() {
-      return data.size;
-    },
-  };
-  return { data, open: () => store };
-}
+import { memory } from './memory';
 
 describe('the log', () => {
-  const log = startLog(['Ann', 'Ben'], 5_000, 1);
+  const log = startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 1);
 
   it('never reuses a player id, even after an undo or a removal', () => {
     expect(nextPlayerId(log)).toBe('p3');
@@ -42,8 +29,8 @@ describe('storage', () => {
   it('loads the game it saved, and keeps earlier games', () => {
     const { data, open } = memory();
     expect(loadGame(open)).toEqual({ status: 'none' });
-    saveGame(open, startLog(['Ann', 'Ben'], 5_000, 1));
-    const second = startLog(['Cat', 'Dan'], 5_000, 2);
+    saveGame(open, startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 1));
+    const second = startLog([{ name: 'Cat' }, { name: 'Dan' }], 5_000, 2);
     saveGame(open, second);
     expect(loadGame(open)).toEqual({ status: 'game', log: second });
     expect(data.has('marbles.game.1')).toBe(true);
@@ -51,7 +38,7 @@ describe('storage', () => {
 
   it('reports a damaged game and leaves it stored', () => {
     const { data, open } = memory();
-    saveGame(open, startLog(['Ann', 'Ben'], 5_000, 1));
+    saveGame(open, startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 1));
     data.set('marbles.game.1', '[{"type":"start"');
     expect(loadGame(open)).toEqual({ status: 'unreadable' });
     expect(data.get('marbles.game.1')).toBe('[{"type":"start"');
@@ -60,7 +47,7 @@ describe('storage', () => {
   it('lists every game, newest first, and a damaged one doesn’t hide the rest', () => {
     const { data, open } = memory();
     expect(listGames(open)).toEqual([]);
-    for (const at of [9, 10, 11]) saveGame(open, startLog(['Ann', 'Ben'], 5_000, at));
+    for (const at of [9, 10, 11]) saveGame(open, startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, at));
     saveDraft(open, { names: ['Ann', ''], target: '' });
     data.set('marbles.game.10', '[{"type":"start"');
     const games = listGames(open);
@@ -72,7 +59,7 @@ describe('storage', () => {
     const blocked = (): Store => {
       throw new Error('blocked');
     };
-    expect(saveGame(blocked, startLog(['Ann', 'Ben'], 5_000, 1))).toBe(false);
+    expect(saveGame(blocked, startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 1))).toBe(false);
   });
 });
 
@@ -80,9 +67,11 @@ describe('the setup draft', () => {
   it('is kept until cleared, and ignored if damaged', () => {
     const { data, open } = memory();
     expect(loadDraft(open)).toBeNull();
-    const draft = { names: ['Ann', '', 'Cat'], target: '' };
+    const draft = { names: ['Ann', 'Cat'], adding: 'Da', target: '' };
     saveDraft(open, draft);
     expect(loadDraft(open)).toEqual(draft);
+    data.set('marbles.setup', '{"names":["Ann",""],"target":""}');
+    expect(loadDraft(open)).toEqual({ names: ['Ann'], target: '' });
     data.set('marbles.setup', '{"names":"Ann"}');
     expect(loadDraft(open)).toBeNull();
     saveDraft(open, null);
