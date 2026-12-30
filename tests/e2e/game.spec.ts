@@ -1,15 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { EventBody, Face } from '../../src/rules';
-import { addToGame, key, keypad, noSideways, open, press } from './page';
+import { addPlayers, addToGame, key, keypad, noSideways, open, press, seats } from './page';
 
-const player = (page: Page, seat: number) => page.getByLabel(`Player ${seat}`, { exact: true });
 const row = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
 const current = (page: Page) => page.getByRole('heading', { level: 1 });
 
 async function start(page: Page, names: string[], target?: number) {
   await page.goto('/');
-  for (let i = 2; i < names.length; i++) await page.getByText('Add player').tap();
-  for (const [i, name] of names.entries()) await player(page, i + 1).fill(name);
+  await addPlayers(page, ...names);
   if (target) await page.getByLabel('Points to win').fill(String(target));
   await page.getByRole('button', { name: 'Start game' }).tap();
 }
@@ -48,11 +46,13 @@ test('setup needs two different names, and keeps the seat order', async ({ page 
   await page.goto('/');
   const begin = page.getByRole('button', { name: 'Start game' });
   await expect(begin).toBeDisabled();
-  await player(page, 1).fill('Ann');
-  await player(page, 2).fill('ann ');
+  await addPlayers(page, 'Ann');
+  await page.getByLabel('New player').fill('ann ');
   await expect(page.getByText('Two players have the same name')).toBeVisible();
-  await player(page, 2).fill('Ben');
-  await page.getByLabel('Move player 2 up').tap();
+  await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
+  await addPlayers(page, 'Ben');
+  await page.getByLabel('Move Ben up').tap();
+  await expect(seats(page)).toHaveText(['Ben', 'Ann']);
   await shot(page, 'setup');
   await begin.tap();
   await expect(current(page)).toHaveText('Ben');
@@ -61,27 +61,25 @@ test('setup needs two different names, and keeps the seat order', async ({ page 
 
 test('setup keeps what was typed when the page reloads', async ({ page }) => {
   await page.goto('/');
-  await player(page, 1).fill('Ann');
-  await player(page, 2).fill('Ben');
-  await page.getByText('Add player').tap();
-  await player(page, 3).fill('Cat');
-  await page.getByText('Add player').tap();
+  await addPlayers(page, 'Ann', 'Ben');
+  await page.getByLabel('New player').fill('Cat');
   await page.getByLabel('Points to win').fill('5000');
   await page.reload();
-  await expect(player(page, 3)).toHaveValue('Cat');
-  await expect(player(page, 4)).toHaveValue('');
+  await expect(seats(page)).toHaveText(['Ann', 'Ben']);
+  await expect(page.getByLabel('New player')).toHaveValue('Cat');
   await expect(page.getByLabel('Points to win')).toHaveValue('5000');
 
-  // Once the game starts, a reload opens the game.
+  // A name still in the box plays too. Once the game starts, a reload opens the game.
   await page.getByRole('button', { name: 'Start game' }).tap();
   await page.reload();
   await expect(current(page)).toHaveText('Ann');
+  await expect(row(page, 'Cat')).toBeVisible();
 
   // Mid-game, a reload returns to the unfinished setup, and going back drops it.
   await newGame(page);
-  await player(page, 1).fill('Dan');
+  await addPlayers(page, 'Dan');
   await page.reload();
-  await expect(player(page, 1)).toHaveValue('Dan');
+  await expect(seats(page)).toHaveText(['Ann', 'Ben', 'Cat', 'Dan']);
   await page.getByRole('button', { name: 'Back to the game' }).tap();
   await expect(current(page)).toHaveText('Ann');
   await page.reload();
@@ -90,7 +88,7 @@ test('setup keeps what was typed when the page reloads', async ({ page }) => {
 
 test('setup is saved before the screen next redraws', async ({ page }) => {
   await page.goto('/');
-  const saved = await player(page, 1).evaluate(async (input: HTMLInputElement) => {
+  const saved = await page.getByLabel('New player').evaluate(async (input: HTMLInputElement) => {
     // A page being discarded gets no more frames, so nothing may wait for one.
     window.requestAnimationFrame = () => 0;
     input.value = 'Ann';
@@ -196,7 +194,7 @@ test('a new game can be cancelled, and keeps the players and the old log', async
   await page.getByRole('button', { name: 'Back to the game' }).tap();
   await expect(page.getByTestId('total')).toHaveText('100');
   await newGame(page);
-  await expect(player(page, 2)).toHaveValue('Ben');
+  await expect(seats(page).nth(1)).toHaveText('Ben');
   await page.getByRole('button', { name: 'Start game' }).tap();
   await expect(page.getByTestId('total')).toHaveText('0');
   await expect(page.getByTestId('standings')).toContainText('5,000 to win');
@@ -320,7 +318,7 @@ test('players can be renamed, added and removed mid-game', async ({ page }) => {
   await press(page, '1');
   await open(page, 'Settings');
   await set(page, 'Name of Ann', 'ben');
-  await expect(page.getByRole('alert')).toHaveText('ben is already playing');
+  await expect(page.getByRole('alert')).toHaveText('Ben is already playing');
   await expect(page.getByLabel('Name of Ann')).toHaveValue('Ann');
   await set(page, 'Name of Ann', 'Annie');
   await page.getByLabel('New player').fill('Cat');
@@ -445,9 +443,11 @@ test('the live chart follows each turn, and shows only tied players in a tiebrea
 
 test('a game takes at most ten players', async ({ page }) => {
   await page.goto('/');
-  for (let i = 2; i < 10; i++) await page.getByText('Add player').tap();
-  await expect(page.getByText('Add player')).toBeDisabled();
-  for (const [i, name] of TEN.entries()) await player(page, i + 1).fill(name);
+  await addPlayers(page, ...TEN);
+  await page.getByLabel('New player').fill('Kim');
+  await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
+  await expect(page.getByText('A game has at most 10 players')).toBeVisible();
+  await page.getByLabel('New player').fill('');
   await page.getByRole('button', { name: 'Start game' }).tap();
   await open(page, 'Settings');
   await expect(page.getByText('A game has at most 10 players.')).toBeVisible();
@@ -457,8 +457,7 @@ test('a game takes at most ten players', async ({ page }) => {
 
 async function startExact(page: Page, names: string[], target: number, ties = 'Cut-throat') {
   await page.goto('/');
-  for (let i = 2; i < names.length; i++) await page.getByText('Add player').tap();
-  for (const [i, name] of names.entries()) await player(page, i + 1).fill(name);
+  await addPlayers(page, ...names);
   await open(page, 'Game settings');
   await open(page, 'Use Exact target + Welfare');
   await page.getByLabel('Ties').selectOption(ties);
@@ -469,8 +468,7 @@ async function startExact(page: Page, names: string[], target: number, ties = 'C
 
 test('rules can be changed from the setup screen, and survive a reload', async ({ page }) => {
   await page.goto('/');
-  await player(page, 1).fill('Ann');
-  await player(page, 2).fill('Ben');
+  await addPlayers(page, 'Ann', 'Ben');
   await open(page, 'Game settings');
   await expect(page.getByRole('button', { name: 'Use standard rules' })).toBeDisabled();
   await set(page, 'Single 5', '75');
@@ -482,7 +480,7 @@ test('rules can be changed from the setup screen, and survive a reload', async (
   await noSideways(page);
   await shot(page, 'setup-settings');
   await open(page, 'Back to players');
-  await expect(player(page, 2)).toHaveValue('Ben');
+  await expect(seats(page).nth(1)).toHaveText('Ben');
   await expect(page.getByLabel('Points to win')).toHaveValue('10000');
   await page.reload();
   await expect(page.getByTestId('rules')).toHaveText(

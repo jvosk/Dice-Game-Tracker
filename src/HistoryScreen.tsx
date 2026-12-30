@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { BackupButtons } from './BackupButtons';
 import { ChartScreen } from './ChartScreen';
 import { points, summary, winnerText } from './describe';
 import { colourOf } from './Plot';
@@ -11,15 +12,17 @@ interface Props {
   store: () => Store;
   /** When the game now being played started. It is left out, since it isn't a past game. */
   playing: number | null;
+  /** Called after an import, which may have added to the game now being played. */
+  onImport: () => void;
   onClose: () => void;
 }
 
 const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Past games. They can be looked at but not changed, and unfinished ones can be deleted. */
-export function HistoryScreen({ store, playing, onClose }: Props) {
-  const list = () => listGames(store).filter(({ at }) => at !== playing);
-  const [games, setGames] = useState(list);
+export function HistoryScreen({ store, playing, onImport, onClose }: Props) {
+  const [all, setAll] = useState(() => listGames(store));
+  const games = all.filter(({ at }) => at !== playing);
   const [openAt, setOpenAt] = useState<number | null>(null);
   const open = games.find(({ at }) => at === openAt);
 
@@ -27,12 +30,10 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
   const listScroll = useRef(0);
   useLayoutEffect(() => window.scrollTo(0, openAt === null ? listScroll.current : 0), [openAt]);
 
-  if (open?.game) {
-    return <Match at={open.at} {...open.game} onClose={() => setOpenAt(null)} />;
-  }
+  if (open?.game) return <Match at={open.at} {...open.game} onClose={() => setOpenAt(null)} />;
   const remove = (at: number) => {
     deleteGame(store, at);
-    setGames(list);
+    setAll(listGames(store));
   };
   const unfinished = (game: SavedGame['game']) => !!game && game.state.phase !== 'over';
   return (
@@ -43,6 +44,13 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
           Back
         </button>
       </div>
+      <BackupButtons
+        store={store}
+        onImport={() => {
+          setAll(listGames(store));
+          onImport();
+        }}
+      />
       {games.length === 0 && <p class="note">No past games on this phone yet.</p>}
       {games.some(({ game }) => unfinished(game)) && (
         <p class="note">Swipe an unfinished game left to delete it for good.</p>

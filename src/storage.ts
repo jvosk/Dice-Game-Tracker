@@ -8,7 +8,7 @@ import { complete, replay, type EventLog, type GameState, type Settings } from '
 const CURRENT = 'marbles.current';
 const DRAFT = 'marbles.setup';
 const GAME = 'marbles.game.';
-const gameKey = (log: EventLog) => `${GAME}${log[0]!.at}`;
+export const gameKey = (log: EventLog) => `${GAME}${log[0]!.at}`;
 
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
@@ -79,9 +79,21 @@ export function saveGame(store: () => Store, log: EventLog): boolean {
   }
 }
 
-/** What has been typed on the setup screen, including blank rows. */
+/** Replaces a saved game, leaving the open game as it is. Returns false if the browser refused. */
+export function resaveGame(store: () => Store, at: number, log: EventLog): boolean {
+  try {
+    store().setItem(`${GAME}${at}`, pack(log));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What has been chosen and typed on the setup screen. */
 export interface SetupDraft {
   names: string[];
+  /** A new name, typed but not added yet. */
+  adding?: string;
   target: string;
   /** The other rules. Missing from drafts saved by older versions. */
   rules?: Settings;
@@ -93,14 +105,19 @@ export interface SetupDraft {
  */
 export function loadDraft(store: () => Store): SetupDraft | null {
   try {
-    const { names, target, rules } = JSON.parse(store().getItem(DRAFT) ?? 'null');
+    const { names, adding, target, rules } = JSON.parse(store().getItem(DRAFT) ?? 'null');
     const valid =
       Array.isArray(names) &&
-      names.length >= 2 &&
       names.every((name) => typeof name === 'string') &&
       typeof target === 'string';
     if (!valid) return null;
-    return rules ? { names, target, rules: complete(rules) } : { names, target };
+    return {
+      // Older versions kept blank rows.
+      names: names.map((name) => name.trim()).filter(Boolean),
+      ...(typeof adding === 'string' && { adding }),
+      target,
+      ...(rules && { rules: complete(rules) }),
+    };
   } catch {
     return null;
   }

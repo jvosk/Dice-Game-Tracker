@@ -176,6 +176,16 @@ Plot banked score by turn number, one solid line per player, with busts as an op
 - Tapping a name highlights that player and fades the rest, which matters on a 6" screen.
 - Turn number means each player’s own turn count, so lines align by round. Skipped or late turns leave gaps.
 
+## Saved players
+
+Everyone who plays is saved on the phone. Setup and the in-game settings offer the saved names to tap; a new name is typed once.
+
+- Each player in a game’s log carries a lasting person id beside their place in that game. Games from before the list are matched by name.
+- The first time, the list is made from the names in the saved games.
+- “Edit saved players” on the setup screen changes a name, stops offering it for new games, or merges two names that are the same person.
+- A merge is permanent, and asks first. The old name is replaced in every saved game and removed from the list, and a new person can use it later. Presses and scores don’t change. A game that can’t be opened is left alone.
+- Changing a name doesn’t change past games, which show the name used at the time.
+
 ## Match history
 
 Lists every game saved on the phone, newest first, with its result, players and start time. It opens from the setup, result and settings screens. The game being played is left out until it ends or is replaced.
@@ -184,6 +194,18 @@ Opening a game shows its rules, scores, score chart and a turn-by-turn log. Noth
 
 - The log lists each turn’s kept dice, result and the score straight after it, with who points were stolen from or given to. Changes to settings and players appear between the turns. Undone presses are left out.
 - A game that can’t be replayed is still listed, but can’t be opened. It stays stored.
+
+### Export and import
+
+Both are on the match history screen. Export saves every game, including the one being played, and the saved players to one file in the phone’s downloads. Import adds a file’s games and players to the ones on the phone.
+
+- A deleted game comes back if a file that still has it is imported.
+- Importing never removes a press saved on the phone. A game that is already here is skipped, so importing a file twice adds nothing the second time.
+- If the file’s copy of a game is the same game with more presses, the extra presses are added. Copies that differ only in players’ names are the same game, and the phone’s names are kept. If the presses differ, the phone’s copy is kept and the app says so.
+- Players already on the phone stay as they are. A new player whose name is taken here is counted as that person, unless the two have played each other: then the new one gets a number after their name.
+- A player who was merged into someone here doesn’t come back from an older backup, unless it has games of theirs that aren’t on the phone.
+- If the file, or any game in it, can’t be opened, nothing is imported.
+- A saved game that can’t be opened is left out of the file, and the app says so.
 
 ## Tap-as-you-keep keying
 
@@ -212,7 +234,7 @@ The MVP is a static, offline-capable web page with no server or accounts.
 
 | Area | In the MVP | Later |
 | --- | --- | --- |
-| Setup | Names, order, target, and a Game settings screen with every rule | Saved groups |
+| Setup | Saved players, order, target, and a Game settings screen with every rule | Saved groups |
 | Presets | Mississippi Marbles, Exact target + Welfare; editable target, target mode, final round, leftover dice, opening score, meld values, wipe, reopening, mercy turns, tiebreak type | Quick, Standard, High Stakes |
 | Input | Meld keys on screen and numpad, `+`, Undo, refusal of impossible input | Shorthand totals toggle |
 | Rules | Scoring, hot dice, wipes, steal chains, final round, tiebreak | Bust penalty |
@@ -253,6 +275,7 @@ Save timestamps and `+` presses from the start, so later analysis works on early
 - Undo after a steal restores both players, and Undo restores a removed player.
 - Games saved under every earlier rules version replay to the same scores and winners.
 - Reloading mid-turn restores the same state.
+- Exporting and importing on another phone gives identical games. A refused import changes nothing.
 
 ## Draft scoping prompt
 
@@ -319,6 +342,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Target raised during the final round | The final round carries on |
 | Rules version | Saved in each game’s start event. Games without one are version 1. A game from a newer version than the app knows is not opened |
 | Saved game format | One packed text per game, described in `src/pack.ts`; scores are still only worked out by replaying it |
+| Backup file | JSON with a format version and each game’s packed text and the saved players, described in `src/backup.ts`. No scores |
 | Rules changes and old games | Old games keep the results they had, even when the change fixes a scoring bug. The old behaviour is kept for games with a lower version |
 | Manual score edit | Not in the MVP; when added, puts the player on the board |
 | Removing a player | Live pool stays; reordering not supported |
@@ -327,6 +351,9 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Removing a player with a winning score in the final round | If nobody left has a winning score, regular play resumes |
 | Four, five, six of a kind | Doubling; fixed or linear as options |
 | Players | 2 to 10 |
+| Same name twice | Each saved name is one person, in any capitals, so two people need different names. In games from before the player list, a name always counts as the same person |
+| Merging two names | Permanent: one name replaces the other in every saved game. Two people who have played in the same game can’t be merged |
+| Renaming during a game | Hands the place to whoever has that name, adding them to the list if they are new. Correcting a saved name is done in the player list |
 | Late joiner | Starts at zero, must open, joins at the end of the order; not allowed once the final round starts |
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |
 | Penalty below zero (later) | Not allowed (advanced toggle) |

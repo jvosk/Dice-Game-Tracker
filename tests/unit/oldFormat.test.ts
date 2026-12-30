@@ -26,8 +26,8 @@ describe('converting games saved before the packed format', () => {
 
   it('leaves everything else alone', () => {
     const { data, open } = memory();
-    saveGame(open, startLog(['Ann', 'Ben'], 5_000, 1));
-    const [start] = startLog(['Ann', 'Ben'], 5_000, 2);
+    saveGame(open, startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 1));
+    const [start] = startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 2);
     data.set('marbles.game.2', '[{"type":"start"');
     data.set('marbles.game.3', JSON.stringify([start, { id: 2, at: 3, type: 'bank' }]));
     // Its ids don't count up from 1, so packing would change it.
