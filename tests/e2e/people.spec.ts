@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pack } from '../../src/pack';
+import { mississippiMarbles } from '../../src/rules';
 import { addPlayers, noSideways, open, press, seats } from './page';
 
 const saved = (page: Page) => page.getByRole('group', { name: 'Saved players' }).getByRole('button');
@@ -9,16 +11,15 @@ const shot = (page: Page, name: string) =>
   page.screenshot({ path: `test-results/${name}-${page.viewportSize()!.width}.png`, fullPage: true });
 
 /** Games as they were stored before the player list. */
-async function saveOldGames(page: Page, games: string[][]) {
+async function saveOldGames(page: Page, tables: string[][]) {
+  const games = tables.map((names, day) => {
+    const at = Date.UTC(2026, 11, 1 + day, 20);
+    const players = names.map((name, i) => ({ id: `p${i + 1}`, name }));
+    const settings = { ...mississippiMarbles, target: 1000 };
+    return [`marbles.game.${at}`, pack([{ id: 1, at, type: 'start', players, settings }])] as const;
+  });
   await page.goto('/');
-  await page.evaluate((games) => {
-    games.forEach((names, day) => {
-      const at = Date.UTC(2026, 11, 1 + day, 20);
-      const players = names.map((name, i) => ({ id: `p${i + 1}`, name }));
-      const start = { id: 1, at, type: 'start', players, settings: { target: 1000 } };
-      localStorage.setItem(`marbles.game.${at}`, JSON.stringify([start]));
-    });
-  }, games);
+  await page.evaluate((games) => games.forEach(([key, game]) => localStorage.setItem(key, game)), games);
   await page.reload();
 }
 
