@@ -83,3 +83,46 @@ test('the game being played joins the history once it ends or is replaced', asyn
   await expect(page.getByTestId('log')).toHaveText('Ann was on 500, not banked');
   await expect(page.getByRole('button')).toHaveText(['Back', 'Score chart']);
 });
+
+/** Drags a finger left across a game, as a real touch, so the browser does the scrolling. */
+async function swipe(page: Page, index: number) {
+  const box = (await games(page).nth(index).boundingBox())!;
+  const x = box.x + box.width * 0.7;
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [{ x, y }]);
+  for (let moved = 10; moved <= 120; moved += 10) await touch('touchMove', [{ x: x - moved, y }]);
+  await touch('touchEnd', []);
+}
+
+test('swiping an unfinished game shows Delete, but a finished one stays put', async ({ page }) => {
+  const finished = version1[0]!.log;
+  await saveGames(page, [finished, finished.slice(0, 20), finished.slice(0, 1)]);
+  const before = await saved(page);
+  await open(page, 'History');
+  const remove = page.getByRole('button', { name: 'Delete', exact: true });
+  await expect(remove).toHaveCount(2);
+  for (const button of await remove.all()) await expect(button).not.toBeInViewport();
+  await noSideways(page);
+
+  const { x } = (await games(page).last().boundingBox())!;
+  await swipe(page, 2);
+  expect((await games(page).last().boundingBox())!.x).toBe(x);
+
+  // The swipe alone neither deletes the game nor opens it.
+  await swipe(page, 1);
+  await expect(remove.last()).toBeInViewport({ ratio: 1 });
+  await expect(remove.first()).not.toBeInViewport();
+  expect(await saved(page)).toBe(before);
+  await shot(page, 'delete');
+
+  await remove.last().tap();
+  await expect(games(page)).toHaveCount(2);
+  await expect(games(page).first()).toContainText('Dec 3, 2026');
+  await expect(games(page).last()).toContainText('Dec 1, 2026');
+  await page.reload();
+  await open(page, 'History');
+  await expect(games(page)).toHaveCount(2);
+});

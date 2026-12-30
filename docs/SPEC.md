@@ -190,7 +190,7 @@ Everyone who plays is saved on the phone. Setup and the in-game settings offer t
 
 Lists every game saved on the phone, newest first, with its result, players and start time. It opens from the setup, result and settings screens. The game being played is left out until it ends or is replaced.
 
-Opening a game shows its rules, scores, score chart and a turn-by-turn log. Nothing can be changed, and an unfinished game can’t be resumed.
+Opening a game shows its rules, scores, score chart and a turn-by-turn log. Nothing can be changed, and an unfinished game can’t be resumed. Swiping an unfinished game left in the list shows a Delete button, which removes it for good; a finished one can’t be deleted.
 
 - The log lists each turn’s kept dice, result and the score straight after it, with who points were stolen from or given to. Changes to settings and players appear between the turns. Undone presses are left out.
 - A game that can’t be replayed is still listed, but can’t be opened. It stays stored.
@@ -199,6 +199,7 @@ Opening a game shows its rules, scores, score chart and a turn-by-turn log. Noth
 
 Both are on the match history screen. Export saves every game, including the one being played, and the saved players to one file in the phone’s downloads. Import adds a file’s games and players to the ones on the phone.
 
+- A deleted game comes back if a file that still has it is imported.
 - Importing never removes a press saved on the phone. A game that is already here is skipped, so importing a file twice adds nothing the second time.
 - If the file’s copy of a game is the same game with more presses, the extra presses are added. Copies that differ only in players’ names are the same game, and the phone’s names are kept. If the presses differ, the phone’s copy is kept and the app says so.
 - Players already on the phone stay as they are. A new player whose name is taken here is counted as that person, unless the two have played each other: then the new one gets a number after their name.
