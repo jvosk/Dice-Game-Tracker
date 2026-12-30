@@ -230,7 +230,7 @@ Opens from Match history. Nothing is saved for it: every figure is worked out fr
 | Place handed over by a rename | The game and all its turns count for whoever holds the place at the end |
 | Removed players | The game doesn’t count for them |
 | Games for luck and skill | Only those where Next was pressed between throws. After hot dice it isn’t needed, since all six are thrown. A game is left out if over a tenth of the throws that can be checked show that it was missed |
-| Chance of winning | Worked out in `src/rules/winChance.ts`. For every score, how likely a player who wants to finish soon is to reach the target in each number of turns. Those are raced against each other, with the last turns, exact target, gifts, wipes and opening score that the settings call for |
+| Chance of winning | Worked out in `src/rules/winChance.ts`. For every score, how likely a player who wants to finish soon is to reach the target in each number of turns. Those are raced against each other, with the last turns, exact target, gifts, wipes and opening score that the settings call for. With stealing on, every later bank may be stolen: the next player tries if what they gain and what the holder loses make it worthwhile, and a lead taken in the very last turn may be stolen straight back |
 | Choices that mattered | Those where the options were at least 1 percentage point apart in chance of winning. Closer calls aren’t rated |
 | Banking when the next player may steal or ride | They are expected to whenever it makes them more likely to win, and to succeed unless their first throw busts |
 | When a steal is rated | Only if the opening and mercy rules allow it, whether or not the player took it |

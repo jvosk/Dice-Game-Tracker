@@ -8,9 +8,10 @@ import type { GameState, Settings } from './types';
  *
  * First it works out how a player who only wants to finish soon would play from
  * every score. That gives the chance of still being short of the target after
- * any number of turns, and those are raced against each other. The race leaves
- * out later steals and gifts, but a bank that the next player may steal or ride
- * at once is worth what is left after their better choice.
+ * any number of turns, and those are raced against each other. Every later bank
+ * runs the risk of being stolen, but the race leaves out who gets the points, and
+ * gifts. A bank that the next player may steal or ride at once is worth what is
+ * left after their better choice.
  */
 export interface Forecast {
   /** The choices in the current player's turn, whatever has been thrown in it so far. */
@@ -27,6 +28,8 @@ export interface TurnForecast {
 
 /** How much less a win next turn is worth than a win now, when finishing soon. */
 const PATIENCE = 0.9;
+/** How much a thief cares about setting the other player back, next to their own gain. */
+const HINDER = 0.25;
 /** The most turns each that a race is followed for. */
 const TURNS = 60;
 /** How far past the present total a turn is followed. */
@@ -138,16 +141,23 @@ export function forecastFor(settings: Settings): Forecast {
   const wipedTo = settings.reopenAfterWipe ? unopened : 0;
   const worth = new Float64Array(goal + 1);
   const ends: Float64Array[] = [];
-  // What the player before leaves to steal or ride, by total and dice. It is taken
-  // from the pass before, halfway to the target, so the first pass has none.
+  // What the player before leaves to steal or ride, and how much better off the next
+  // player is for taking a bank than for starting fresh, both by total and dice. They come
+  // from the pass before, halfway to the target, so the first pass has no steals. Later
+  // passes meet the one before halfway, or they would swing back and forth.
   let left: { total: number; dice: number; chance: number }[] = [];
-  let taken = new Float64Array(cells(goal + 1));
-  for (let pass = 0; pass < (settings.leftoverDice === 'none' ? 2 : 3); pass++) {
+  let taken = new Float64Array(cells(goal + 1)).fill(-1);
+  for (let pass = 0; pass < (settings.leftoverDice === 'none' ? 2 : 4); pass++) {
     const halfway = { left, taken };
     for (let score = goal - 1; score >= -1; score--) {
       const state = score < 0 ? unopened : score;
       const found = pace(state, pass, score === goal >> 1);
       if (score === goal >> 1) Object.assign(halfway, found);
+    }
+    if (pass > 1) {
+      const half = (banks: typeof left) => banks.map((b) => ({ ...b, chance: b.chance / 2 }));
+      halfway.left = [...half(left), ...half(halfway.left)];
+      halfway.taken = halfway.taken.map((gain, i) => (gain + taken[i]!) / 2);
     }
     ({ left, taken } = halfway);
   }
@@ -162,9 +172,14 @@ export function forecastFor(settings: Settings): Forecast {
     const safe = state === unopened && !settings.stealOpeningTurns;
     const banked = (total: number) =>
       total < room ? PATIENCE * worth[base + total]! : !exact || total === room ? 1 : -1;
-    // A winning bank is always worth stealing.
-    const loss = (total: number, dice: number) =>
-      safe || !stealing ? 0 : total >= room ? 1 - bust[dice]! : taken[cell(total, dice)]!;
+    /** The chance that a bank is stolen. A winning one is always worth a try. */
+    const loss = (total: number, dice: number) => {
+      if (safe || !stealing) return 0;
+      const steals = 1 - bust[dice]!;
+      if (total >= room) return steals;
+      const setback = steals * PATIENCE * (worth[base + total]! - worth[base]!);
+      return taken[cell(total, dice)]! + HINDER * setback > 0 ? steals : 0;
+    };
     const stop = (total: number, dice: number) => {
       if (total < least) return -1;
       const lost = loss(total, dice);
@@ -178,6 +193,24 @@ export function forecastFor(settings: Settings): Forecast {
     const end = new Float64Array(goal + 2);
     const reach = new Float64Array(value.length);
     const banks: typeof left = [];
+    const throwAt = (total: number, dice: number, chance: number) => {
+      for (const { chance: p, keep, most, wipe } of throws[dice]!) {
+        if (!keep.length || total + most > limit) {
+          end[wipe ? wipedTo : state]! += chance * p;
+          continue;
+        }
+        let best = -1;
+        let next = 0;
+        for (let i = 0; i < keep.length; i += 2) {
+          const option = cell(Math.min(to + 1, total + keep[i]!), keep[i + 1]!);
+          if (value[option]! > best) {
+            best = value[option]!;
+            next = option;
+          }
+        }
+        reach[next]! += chance * p;
+      }
+    };
     let fresh = 1;
     if (state !== unopened) {
       for (const { total, dice, chance } of left) {
@@ -187,7 +220,8 @@ export function forecastFor(settings: Settings): Forecast {
           end[reached]! += chance * (1 - bust[dice]!);
           end[state]! += chance * bust[dice]!;
         } else if (roll[cell(total, dice)]! > roll[cell(0, DICE)]!) {
-          reach[cell(total, dice)]! += chance;
+          // Points taken from the last player can't be banked before a throw.
+          throwAt(total, dice, chance);
         } else continue;
         fresh -= chance;
       }
@@ -206,22 +240,7 @@ export function forecastFor(settings: Settings): Forecast {
           if (leaves) banks.push({ total, dice, chance });
           continue;
         }
-        for (const { chance: p, keep, most, wipe } of throws[dice]!) {
-          if (!keep.length || total + most > limit) {
-            end[wipe ? wipedTo : state]! += chance * p;
-            continue;
-          }
-          let best = -1;
-          let next = 0;
-          for (let i = 0; i < keep.length; i += 2) {
-            const option = cell(Math.min(to + 1, total + keep[i]!), keep[i + 1]!);
-            if (value[option]! > best) {
-              best = value[option]!;
-              next = option;
-            }
-          }
-          reach[next]! += chance * p;
-        }
+        throwAt(total, dice, chance);
       }
     }
 
@@ -231,16 +250,14 @@ export function forecastFor(settings: Settings): Forecast {
     ends[state] = end;
     if (!leaves) return null;
 
-    const lost = new Float64Array(cells(goal + 1));
-    if (stealing) {
-      for (let total = 1; total <= goal + 1; total++) {
-        for (let dice = 1; dice <= DICE; dice++) {
-          const tempting = total > to || roll[cell(total, dice)]! > roll[cell(0, DICE)]!;
-          if (tempting) lost[cell(total, dice)] = 1 - bust[dice]!;
-        }
+    const better = new Float64Array(cells(goal + 1)).fill(-1);
+    for (let total = 1; total <= goal + 1; total++) {
+      for (let dice = 1; dice <= DICE; dice++) {
+        better[cell(total, dice)] =
+          roll[cell(Math.min(total, to), dice)]! - roll[cell(0, DICE)]!;
       }
     }
-    return { left: settings.leftoverDice === 'none' ? [] : banks, taken: lost };
+    return { left: settings.leftoverDice === 'none' ? [] : banks, taken: better };
   }
 
   // The chance of scoring at least this much more in one turn, throwing these dice.
@@ -260,6 +277,8 @@ export function forecastFor(settings: Settings): Forecast {
     }
   }
   const catchUp = (need: number) => chase[Math.min(far, Math.max(0, need))]![DICE]!;
+  // Whoever passes the leader in the very last turn may have it stolen straight back.
+  const lastKept = stealing ? bust[2]! : 1;
 
   // How far over the target the first to reach it usually is.
   let mean = 0;
@@ -299,7 +318,8 @@ export function forecastFor(settings: Settings): Forecast {
       let left = 1;
       for (let i = due.length - 1; i >= 0; i--) {
         const seat = due[i]!;
-        const passes = scores[seat] === best ? 0 : catchUp(best - scores[seat]! + 1);
+        let passes = scores[seat] === best ? 0 : catchUp(best - scores[seat]! + 1);
+        if (i === due.length - 1) passes *= lastKept;
         wins[seat]! += left * passes;
         left *= 1 - passes;
       }
