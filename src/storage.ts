@@ -8,7 +8,7 @@ import { complete, replay, type EventLog, type GameState, type Settings } from '
 const CURRENT = 'marbles.current';
 const DRAFT = 'marbles.setup';
 const GAME = 'marbles.game.';
-const gameKey = (log: EventLog) => `${GAME}${log[0]!.at}`;
+export const gameKey = (log: EventLog) => `${GAME}${log[0]!.at}`;
 
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
@@ -60,6 +60,11 @@ function readGame(saved: string): SavedGame['game'] {
   } catch {
     return null;
   }
+}
+
+/** Removes a game for good. The history only offers this for unfinished games. */
+export function deleteGame(store: () => Store, at: number): void {
+  store().removeItem(`${GAME}${at}`);
 }
 
 /** Returns false if the browser refused, for example because storage is full. */

@@ -190,10 +190,22 @@ Everyone who plays is saved on the phone. Setup and the in-game settings offer t
 
 Lists every game saved on the phone, newest first, with its result, players and start time. It opens from the setup, result and settings screens. The game being played is left out until it ends or is replaced.
 
-Opening a game shows its rules, scores, score chart and a turn-by-turn log. Nothing can be changed, and an unfinished game can’t be resumed.
+Opening a game shows its rules, scores, score chart and a turn-by-turn log. Nothing can be changed, and an unfinished game can’t be resumed. Swiping an unfinished game left in the list shows a Delete button, which removes it for good; a finished one can’t be deleted.
 
 - The log lists each turn’s kept dice, result and the score straight after it, with who points were stolen from or given to. Changes to settings and players appear between the turns. Undone presses are left out.
 - A game that can’t be replayed is still listed, but can’t be opened. It stays stored.
+
+### Export and import
+
+Both are on the match history screen. Export saves every game, including the one being played, and the saved players to one file in the phone’s downloads. Import adds a file’s games and players to the ones on the phone.
+
+- A deleted game comes back if a file that still has it is imported.
+- Importing never removes a press saved on the phone. A game that is already here is skipped, so importing a file twice adds nothing the second time.
+- If the file’s copy of a game is the same game with more presses, the extra presses are added. Copies that differ only in players’ names are the same game, and the phone’s names are kept. If the presses differ, the phone’s copy is kept and the app says so.
+- Players already on the phone stay as they are. A new player whose name is taken here is counted as that person, unless the two have played each other: then the new one gets a number after their name.
+- A player who was merged into someone here doesn’t come back from an older backup, unless it has games of theirs that aren’t on the phone.
+- If the file, or any game in it, can’t be opened, nothing is imported.
+- A saved game that can’t be opened is left out of the file, and the app says so.
 
 ## Tap-as-you-keep keying
 
@@ -263,6 +275,7 @@ Save timestamps and `+` presses from the start, so later analysis works on early
 - Undo after a steal restores both players, and Undo restores a removed player.
 - Games saved under every earlier rules version replay to the same scores and winners.
 - Reloading mid-turn restores the same state.
+- Exporting and importing on another phone gives identical games. A refused import changes nothing.
 
 ## Draft scoping prompt
 
@@ -329,6 +342,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Target raised during the final round | The final round carries on |
 | Rules version | Saved in each game’s start event. Games without one are version 1. A game from a newer version than the app knows is not opened |
 | Saved game format | One packed text per game, described in `src/pack.ts`; scores are still only worked out by replaying it |
+| Backup file | JSON with a format version and each game’s packed text and the saved players, described in `src/backup.ts`. No scores |
 | Rules changes and old games | Old games keep the results they had, even when the change fixes a scoring bug. The old behaviour is kept for games with a lower version |
 | Manual score edit | Not in the MVP; when added, puts the player on the board |
 | Removing a player | Live pool stays; reordering not supported |

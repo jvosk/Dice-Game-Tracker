@@ -1,24 +1,28 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { BackupButtons } from './BackupButtons';
 import { ChartScreen } from './ChartScreen';
 import { points, summary, winnerText } from './describe';
 import { colourOf } from './Plot';
 import { RankedScores } from './ResultScreen';
 import type { EventLog, GameState } from './rules';
-import { listGames, type Store } from './storage';
+import { deleteGame, listGames, type SavedGame, type Store } from './storage';
 import { turnLog, type LogEntry } from './turnLog';
 
 interface Props {
   store: () => Store;
   /** When the game now being played started. It is left out, since it isn't a past game. */
   playing: number | null;
+  /** Called after an import, which may have added to the game now being played. */
+  onImport: () => void;
   onClose: () => void;
 }
 
 const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
-/** Past games, which can be looked at but not changed. */
-export function HistoryScreen({ store, playing, onClose }: Props) {
-  const [games] = useState(() => listGames(store).filter(({ at }) => at !== playing));
+/** Past games. They can be looked at but not changed, and unfinished ones can be deleted. */
+export function HistoryScreen({ store, playing, onImport, onClose }: Props) {
+  const [all, setAll] = useState(() => listGames(store));
+  const games = all.filter(({ at }) => at !== playing);
   const [openAt, setOpenAt] = useState<number | null>(null);
   const open = games.find(({ at }) => at === openAt);
 
@@ -27,6 +31,11 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
   useLayoutEffect(() => window.scrollTo(0, openAt === null ? listScroll.current : 0), [openAt]);
 
   if (open?.game) return <Match at={open.at} {...open.game} onClose={() => setOpenAt(null)} />;
+  const remove = (at: number) => {
+    deleteGame(store, at);
+    setAll(listGames(store));
+  };
+  const unfinished = (game: SavedGame['game']) => !!game && game.state.phase !== 'over';
   return (
     <main class="history">
       <div class="title">
@@ -35,10 +44,20 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
           Back
         </button>
       </div>
+      <BackupButtons
+        store={store}
+        onImport={() => {
+          setAll(listGames(store));
+          onImport();
+        }}
+      />
       {games.length === 0 && <p class="note">No past games on this phone yet.</p>}
+      {games.some(({ game }) => unfinished(game)) && (
+        <p class="note">Swipe an unfinished game left to delete it for good.</p>
+      )}
       <ul>
         {games.map(({ at, game }) => (
-          <li key={at}>
+          <li key={at} class={unfinished(game) ? 'swipe' : ''}>
             <button
               type="button"
               class="saved"
@@ -52,6 +71,11 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
               <span>{game ? game.state.players.map((p) => p.name).join(', ') : 'Still stored on this phone'}</span>
               <span>{dates.format(at)}</span>
             </button>
+            {unfinished(game) && (
+              <button type="button" class="bust" onClick={() => remove(at)}>
+                Delete
+              </button>
+            )}
           </li>
         ))}
       </ul>

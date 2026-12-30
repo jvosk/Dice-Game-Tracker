@@ -744,6 +744,30 @@ select {
   color: var(--muted);
 }
 
+/* The row scrolls sideways to a Delete button that waits past its right edge. */
+.swipe {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.swipe button {
+  flex: 0 0 96px;
+  scroll-snap-align: end;
+}
+
+.swipe .saved {
+  flex-basis: 100%;
+  scroll-snap-align: start;
+}
+
+.swipe :focus-visible {
+  outline-offset: -2px;
+}
+
 .history .players {
   flex: none;
 }
@@ -785,4 +809,18 @@ select {
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
+}
+
+.backup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.backup button {
+  font-size: 16px;
+}
+
+.backup p {
+  grid-column: 1 / -1;
 }
