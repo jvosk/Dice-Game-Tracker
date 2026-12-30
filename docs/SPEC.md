@@ -185,6 +185,15 @@ Opening a game shows its rules, scores, score chart and a turn-by-turn log. Noth
 - The log lists each turn’s kept dice, result and the score straight after it, with who points were stolen from or given to. Changes to settings and players appear between the turns. Undone presses are left out.
 - A game that can’t be replayed is still listed, but can’t be opened. It stays stored.
 
+### Export and import
+
+Both are on the match history screen. Export saves every game, including the one being played, to one file in the phone’s downloads. Import adds a file’s games to the ones on the phone.
+
+- Importing never removes a press saved on the phone. A game that is already here is skipped, so importing a file twice adds nothing the second time.
+- If the file’s copy of a game is the same game with more presses, the extra presses are added. If the copies differ, the phone’s copy is kept and the app says so.
+- If the file, or any game in it, can’t be opened, nothing is imported.
+- A saved game that can’t be opened is left out of the file, and the app says so.
+
 ## Tap-as-you-keep keying
 
 Give each meld its own key, identified by what was kept rather than by points. Score and dice count then stay exact, including hot dice, with no key between throws.
@@ -253,6 +262,7 @@ Save timestamps and `+` presses from the start, so later analysis works on early
 - Undo after a steal restores both players, and Undo restores a removed player.
 - Games saved under every earlier rules version replay to the same scores and winners.
 - Reloading mid-turn restores the same state.
+- Exporting and importing on another phone gives identical games. A refused import changes nothing.
 
 ## Draft scoping prompt
 
@@ -319,6 +329,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Target raised during the final round | The final round carries on |
 | Rules version | Saved in each game’s start event. Games without one are version 1. A game from a newer version than the app knows is not opened |
 | Saved game format | One packed text per game, described in `src/pack.ts`; scores are still only worked out by replaying it |
+| Backup file | JSON with a format version and each game’s packed text, described in `src/backup.ts`. No scores |
 | Rules changes and old games | Old games keep the results they had, even when the change fixes a scoring bug. The old behaviour is kept for games with a lower version |
 | Manual score edit | Not in the MVP; when added, puts the player on the board |
 | Removing a player | Live pool stays; reordering not supported |
