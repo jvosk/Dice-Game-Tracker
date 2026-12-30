@@ -96,8 +96,15 @@ export function App() {
 
   if (history) {
     const playing = log && state?.phase !== 'over' ? log[0]!.at : null;
-    const close = () => setHistory(false);
-    return <HistoryScreen store={store} playing={playing} onImport={onImport} onClose={close} />;
+    return (
+      <HistoryScreen
+        store={store}
+        playing={playing}
+        people={people}
+        onImport={onImport}
+        onClose={() => setHistory(false)}
+      />
+    );
   }
   const openHistory = () => setHistory(true);
 

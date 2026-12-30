@@ -34,6 +34,10 @@ const seatId = ({ name, person }: Seat) => person ?? name.trim().toLowerCase();
 export const personAt = (people: People, seat: Seat): Person | undefined =>
   people.find((p) => p.id === seatId(seat));
 
+/** The same, but a player missing from the list, say from an imported game, is known by their name. */
+export const whoIs = (people: People, seat: Seat): Person =>
+  personAt(people, seat) ?? { id: seatId(seat), name: seat.name };
+
 /** Finds each name on the list, adding the new ones. The seats carry the saved spelling. */
 export function enrol(people: People, names: readonly string[]): { people: People; seats: Seat[] } {
   let all = people;

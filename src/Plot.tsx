@@ -232,7 +232,7 @@ export function Mark({ kind, x, y, colour, size }: MarkProps) {
 }
 
 /** Round numbers from zero up to `top`, with at most `most` steps. */
-function ticks(top: number, most: number): number[] {
+export function ticks(top: number, most: number): number[] {
   let size = 1;
   for (let i = 0; top / size > most; i++) size *= i % 3 === 1 ? 2.5 : 2; // 1, 2, 5, 10, 20, 50
   return Array.from({ length: Math.floor(top / size) + 1 }, (_, i) => i * size);

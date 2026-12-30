@@ -19,7 +19,7 @@ export function diceNeeded(meld: Meld): number {
   }
 }
 
-function ofAKindValue(face: Face, count: number, settings: Settings): number {
+export function ofAKindValue(face: Face, count: number, settings: Settings): number {
   const triple = settings.triples[face];
   if (count === 3) return triple;
   switch (settings.ofAKind) {
