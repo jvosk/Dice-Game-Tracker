@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test';
+import { pack, unpack } from '../../src/pack';
+import type { EventBody, EventLog } from '../../src/rules';
 
 export const keypad = (page: Page) => page.getByRole('region', { name: 'Scoring' });
 
@@ -18,3 +20,13 @@ export const noSideways = async (page: Page) =>
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
+
+/** Adds events to the open game straight in storage, because tapping many turns takes too long. */
+export async function addToGame(page: Page, bodies: EventBody[]) {
+  const read = () => localStorage.getItem(localStorage.getItem('marbles.current')!)!;
+  const log = unpack(await page.evaluate(read));
+  const added = bodies.map((body, i) => ({ id: log.length + 1 + i, at: log[0]!.at, ...body }));
+  const write = (saved: string) => localStorage.setItem(localStorage.getItem('marbles.current')!, saved);
+  await page.evaluate(write, pack([...log, ...added] as EventLog));
+  await page.reload();
+}

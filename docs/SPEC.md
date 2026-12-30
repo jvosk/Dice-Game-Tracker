@@ -318,6 +318,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Target lowered during a game | The final round starts only when someone next banks a winning score and keeps it |
 | Target raised during the final round | The final round carries on |
 | Rules version | Saved in each game’s start event. Games without one are version 1. A game from a newer version than the app knows is not opened |
+| Saved game format | One packed text per game, described in `src/pack.ts`; scores are still only worked out by replaying it |
 | Rules changes and old games | Old games keep the results they had, even when the change fixes a scoring bug. The old behaviour is kept for games with a lower version |
 | Manual score edit | Not in the MVP; when added, puts the player on the board |
 | Removing a player | Live pool stays; reordering not supported |
