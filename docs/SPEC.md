@@ -182,7 +182,9 @@ Everyone who plays is saved on the phone. Setup and the in-game settings offer t
 
 - Each player in a game’s log carries a lasting person id beside their place in that game. Games from before the list are matched by name.
 - The first time, the list is made from the names in the saved games.
-- “Edit saved players” on the setup screen changes a name, stops offering it for new games, or matches two names that are the same person. A match can be separated again. Old games are never rewritten, and show the names used at the time.
+- “Edit saved players” on the setup screen changes a name, stops offering it for new games, or merges two names that are the same person.
+- A merge is permanent, and asks first. The old name is replaced in every saved game and removed from the list, and a new person can use it later. Presses and scores don’t change. A game that can’t be opened is left alone.
+- Changing a name doesn’t change past games, which show the name used at the time.
 
 ## Match history
 
@@ -336,7 +338,7 @@ greying out Bank in a tiebreak until the high score is beaten.
 | Four, five, six of a kind | Doubling; fixed or linear as options |
 | Players | 2 to 10 |
 | Same name twice | Each saved name is one person, in any capitals, so two people need different names. In games from before the player list, a name always counts as the same person |
-| Matching two names | Both count as one person, in old and new games, until separated. Two people who have played in the same game can’t be matched |
+| Merging two names | Permanent: one name replaces the other in every saved game. Two people who have played in the same game can’t be merged |
 | Renaming during a game | Hands the place to whoever has that name, adding them to the list if they are new. Correcting a saved name is done in the player list |
 | Late joiner | Starts at zero, must open, joins at the end of the order; not allowed once the final round starts |
 | Failed openings and bust streak (later) | Don’t count (advanced toggle) |

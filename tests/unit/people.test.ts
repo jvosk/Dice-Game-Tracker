@@ -6,13 +6,13 @@ import {
   everyone,
   loadPeople,
   merge,
-  named,
-  otherNames,
+  opponents,
   personAt,
-  separate,
+  reseat,
 } from '../../src/people';
 import { replay } from '../../src/rules';
-import { loadGame, saveGame } from '../../src/storage';
+import { listGames, loadGame, saveGame } from '../../src/storage';
+import { turnLog } from '../../src/turnLog';
 import { memory } from './memory';
 
 const names = (people: Parameters<typeof everyone>[0]) => everyone(people).map((p) => p.name);
@@ -28,22 +28,6 @@ describe('the player list', () => {
     ]);
     expect(names(again.people)).toEqual(['Ann', 'Ben', 'Josh', 'Joshua']);
     expect(enrol(people, ['ann']).people).toBe(people);
-  });
-
-  it('counts a merged name as the other person, in old and new games, until separated', () => {
-    const merged = merge(people, 'joshua', 'josh');
-    expect(names(merged)).toEqual(['Ann', 'Josh']);
-    expect(otherNames(merged, 'josh').map((p) => p.name)).toEqual(['Joshua']);
-    expect(named(merged, 'joshua')?.id).toBe('josh');
-    expect(personAt(merged, { name: 'Joshua' })?.id).toBe('josh');
-    expect(personAt(merged, { name: 'Joshua', person: 'joshua' })?.id).toBe('josh');
-    expect(separate(merged, 'joshua')).toEqual(people);
-  });
-
-  it('brings earlier matches along when a person is merged', () => {
-    const merged = merge(merge(people, 'joshua', 'josh'), 'josh', 'ann');
-    expect(otherNames(merged, 'ann').map((p) => p.name)).toEqual(['Josh', 'Joshua']);
-    expect(names(separate(merged, 'joshua'))).toEqual(['Ann', 'Joshua']);
   });
 
   it('keeps a renamed person apart from someone new with their old name', () => {
@@ -98,5 +82,64 @@ describe('who is playing', () => {
     const { open } = memory();
     saveGame(open, renamed);
     expect(loadGame(open)).toEqual({ status: 'game', log: renamed });
+  });
+});
+
+describe('merging two people', () => {
+  const josh = { id: 'josh', name: 'Josh V' };
+  const { people } = enrol([josh], ['Joshua', 'Ann']);
+  const old = startLog([{ name: 'Joshua' }, { name: 'Ann' }], 5_000, 1);
+
+  it('replaces the name in every saved game for good, and changes nothing else', () => {
+    const { data, open } = memory();
+    const played = addRequest(addRequest(old, 2, { type: 'bust' }), 3, { type: 'bust' });
+    const joined = addRequest(startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 4), 5, {
+      type: 'addPlayer',
+      player: { id: 'p3', name: 'Joshua', person: 'joshua' },
+    });
+    const renamed = addRequest(startLog([{ name: 'Ann' }, { name: 'Ben' }], 5_000, 6), 7, {
+      type: 'renamePlayer',
+      playerId: 'p2',
+      name: 'Joshua',
+      person: 'joshua',
+    });
+    saveGame(open, played);
+    saveGame(open, renamed);
+    saveGame(open, joined);
+    data.set('marbles.game.9', '[{');
+    const left = merge(open, people, 'joshua', josh)!;
+    expect(names(left)).toEqual(['Ann', 'Josh V']);
+    expect(loadPeople(open)).toEqual(left);
+    // The only trace of the old name would be in these values.
+    expect([...data.values()].join()).not.toMatch(/joshua/i);
+    expect(data.get('marbles.game.9')).toBe('[{');
+    expect(data.get('marbles.current')).toBe('marbles.game.4');
+    const game = listGames(open).find(({ at }) => at === 1)!.game!;
+    expect(game.state.turns).toEqual(replay(played).turns);
+    expect(game.log.slice(1)).toEqual(played.slice(1));
+    // The name is free for someone else, who starts with no games.
+    const { people: next, seats } = enrol(left, ['Joshua']);
+    expect(game.state.players.map((p) => personAt(next, p)?.name)).toEqual(['Josh V', 'Ann']);
+    expect(seats[0]!.name).toBe('Joshua');
+  });
+
+  it('keeps both people if the phone refuses to save', () => {
+    const { open } = memory();
+    saveGame(open, old);
+    const full = () => ({ ...open(), key: open().key, length: 1, setItem: () => { throw new Error('full'); } });
+    expect(merge(full, people, 'joshua', josh)).toBeNull();
+  });
+
+  it('is only for people who never shared a game, ignoring undone mistakes', () => {
+    const cat = { id: 'p3', name: 'Cat', person: 'cat' };
+    const joined = addRequest(old, 2, { type: 'addPlayer', player: cat });
+    expect([...opponents([joined], 'ann')].sort()).toEqual(['cat', 'joshua']);
+    expect([...opponents([addUndo(joined, 3)], 'ann')]).toEqual(['joshua']);
+    const gone = addRequest(joined, 3, { type: 'removePlayer', playerId: 'p3' });
+    expect(opponents([gone], 'cat').has('ann')).toBe(true);
+    // A corrected spelling is the same place, so the two can be merged.
+    const typo = addRequest(old, 2, { type: 'renamePlayer', playerId: 'p1', name: 'Josh', person: 'josh' });
+    expect(opponents([typo], 'joshua').has('josh')).toBe(false);
+    expect(turnLog(reseat(typo, 'joshua', { id: 'josh', name: 'Josh' }))).toEqual([]);
   });
 });

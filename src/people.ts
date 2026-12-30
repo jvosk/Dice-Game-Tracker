@@ -1,5 +1,5 @@
-import type { NewPlayer } from './rules';
-import { listGames, type Store } from './storage';
+import { steps, type EventLog, type NewPlayer } from './rules';
+import { listGames, resaveGame, type Store } from './storage';
 
 /**
  * Everyone who has played on this phone. No two have the same name, in any
@@ -9,8 +9,6 @@ export interface Person {
   /** Never changes, even if the name does. */
   id: string;
   name: string;
-  /** Set when this name turned out to be someone already saved. Their own `sameAs` is never set. */
-  sameAs?: string;
   /** Not offered when choosing players. */
   hidden?: boolean;
 }
@@ -21,32 +19,20 @@ export type Seat = Omit<NewPlayer, 'id'>;
 
 const PEOPLE = 'marbles.people';
 
-const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
+/** Everyone, by name. */
+export const everyone = (people: People): Person[] =>
+  [...people].sort((a, b) => a.name.localeCompare(b.name));
 
-/** Everyone once, by name, without the names that belong to someone else. */
-export const everyone = (people: People): Person[] => people.filter((p) => !p.sameAs).sort(byName);
-
-/** The other names a person was saved under. */
-export const otherNames = (people: People, id: string): Person[] =>
-  people.filter((p) => p.sameAs === id).sort(byName);
-
-const withId = (people: People, id: string): Person | undefined => {
-  const found = people.find((p) => p.id === id);
-  return found?.sameAs ? people.find((p) => p.id === found.sameAs) : found;
-};
-
-/** The saved person with this name, whichever of their names it is. */
-export function named(people: People, name: string): Person | undefined {
-  const found = people.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
-  return found && withId(people, found.id);
-}
+/** The saved person with this name. */
+export const named = (people: People, name: string): Person | undefined =>
+  people.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
 
 /** An older game's player is known by name, which is also the id that name was saved under. */
 const seatId = ({ name, person }: Seat) => person ?? name.trim().toLowerCase();
 
-/** Who sat here, however they were saved at the time. */
+/** Who sat here, whatever they were called at the time. */
 export const personAt = (people: People, seat: Seat): Person | undefined =>
-  withId(people, seatId(seat));
+  people.find((p) => p.id === seatId(seat));
 
 /** Finds each name on the list, adding the new ones. The seats carry the saved spelling. */
 export function enrol(people: People, names: readonly string[]): { people: People; seats: Seat[] } {
@@ -69,13 +55,53 @@ export function enrol(people: People, names: readonly string[]): { people: Peopl
 export const change = (people: People, id: string, changes: Partial<Person>): People =>
   people.map((p) => (p.id === id ? { ...p, ...changes } : p));
 
-/** Counts one person, and any other names they had, as another. */
-export const merge = (people: People, id: string, into: string): People =>
-  people.map((p) => (p.id === id || p.sameAs === id ? { ...p, sameAs: into } : p));
+/** The ids of everyone who has been in a game with this person, at another place. */
+export function opponents(logs: readonly EventLog[], id: string): Set<string> {
+  const met = new Set<string>();
+  for (const log of logs) {
+    const start = log[0]!;
+    const seats = start.type === 'start' ? start.players.map((p) => [p.id, seatId(p)] as const) : [];
+    // Undone events are left out, so tapping the wrong name by mistake doesn't count.
+    for (const { event } of steps(log)) {
+      if (event.type === 'addPlayer') seats.push([event.player.id, seatId(event.player)]);
+      if (event.type === 'renamePlayer') seats.push([event.playerId, seatId(event)]);
+    }
+    for (const [place, person] of seats) {
+      if (seats.some(([other, who]) => who === id && other !== place)) met.add(person);
+    }
+  }
+  return met;
+}
 
-/** Makes a merged name its own person again. */
-export const separate = (people: People, id: string): People =>
-  people.map(({ sameAs, ...p }) => (p.id === id || !sameAs ? p : { ...p, sameAs }));
+/** The same game, with one person's places given to another. Presses and scores don't change. */
+export function reseat(log: EventLog, id: string, to: Person): EventLog {
+  const swap = <T extends Seat>(seat: T): T =>
+    seatId(seat) === id ? { ...seat, name: to.name, person: to.id } : seat;
+  return log.map((event) => {
+    switch (event.type) {
+      case 'start':
+        return { ...event, players: event.players.map(swap) };
+      case 'addPlayer':
+        return { ...event, player: swap(event.player) };
+      case 'renamePlayer':
+        return swap(event);
+      default:
+        return event;
+    }
+  });
+}
+
+/**
+ * Makes one person another for good: in every saved game, and on the list.
+ * Returns null if the browser refused to save. Trying again then finishes the job.
+ */
+export function merge(store: () => Store, people: People, id: string, into: Person): People | null {
+  const left = people.filter((p) => p.id !== id);
+  for (const { at, game } of listGames(store)) {
+    if (game && !resaveGame(store, at, reseat(game.log, id, into))) return null;
+  }
+  return savePeople(store, left) ? left : null;
+}
 
 export const isPeople = (value: unknown): value is People =>
   Array.isArray(value) &&

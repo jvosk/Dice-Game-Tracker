@@ -74,6 +74,16 @@ export function saveGame(store: () => Store, log: EventLog): boolean {
   }
 }
 
+/** Replaces a saved game, leaving the open game as it is. Returns false if the browser refused. */
+export function resaveGame(store: () => Store, at: number, log: EventLog): boolean {
+  try {
+    store().setItem(`${GAME}${at}`, pack(log));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** What has been chosen and typed on the setup screen. */
 export interface SetupDraft {
   names: string[];
