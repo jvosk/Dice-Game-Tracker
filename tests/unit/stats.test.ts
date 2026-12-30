@@ -99,6 +99,17 @@ describe('luck', () => {
     expect(sums('A', new Game(short, two).press('7 bank bust')).throws).toBe(0);
   });
 
+  it('knows the throw after hot dice without Next', () => {
+    const at = (keys: string) =>
+      sums('A', new Game({ ...short, target: 9_000 }, two).press(`${keys} 0 next bust 7 7 7 7 7 bank bust`));
+    for (const next of ['', ' next']) {
+      const a = at(`7${next} 0 next bust`);
+      expect(a).toMatchObject({ throws: 8, thrownBusts: 1, choices: 6 });
+      expect(a.expectedBusts).toBeCloseTo(7 * bust(6) + bust(5));
+      expect(at(`7${next} bust`)).toMatchObject({ throws: 7, thrownBusts: 1, choices: 5 });
+    }
+  });
+
   it('counts four 2s as a throw that scored', () => {
     const game = new Game(short, two).press('2 * bust 0 next bust 7 bank bust');
     expect(sums('A', game)).toMatchObject({ busts: 0, turns: 2, throws: 2, thrownBusts: 0 });

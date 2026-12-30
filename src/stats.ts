@@ -1,5 +1,5 @@
 import { whoIs, type People } from './people';
-import { oddsFor, steps, type GameState, type Odds, type PlayerId, type Settings, type Step } from './rules';
+import { DICE, oddsFor, steps, type GameState, type Odds, type PlayerId, type Settings, type Step } from './rules';
 import type { SavedGame } from './storage';
 
 /** What a player did, as sums, so that several games add up. */
@@ -157,15 +157,17 @@ function tallyGame(all: readonly Step[], oddsOf: (settings: Settings) => Odds) {
       odds = oddsOf(settings);
     }
     const busted = event.type === 'bust';
-    // The first meld after a throw shows that it scored. A bust ends the latest throw.
-    if (busted || (event.type === 'meld' && (turn.last !== 'meld' || forgotNext(before)))) {
+    // Going on after hot dice is a new throw, whether or not Next was pressed.
+    const hot = turn.last === 'meld' && turn.diceLeft === DICE;
+    const scored = event.type === 'meld' && (turn.last !== 'meld' || hot);
+    if (scored || busted) {
       const chance = odds!.bust(turn.diceLeft);
       tally.throws++;
       if (busted) tally.thrownBusts++;
       tally.expectedBusts += chance;
       tally.variance += chance * (1 - chance);
     }
-    const rolled = event.type === 'next' || (busted && turn.last === 'meld');
+    const rolled = event.type === 'next' || (turn.last === 'meld' && (scored || busted));
     if ((rolled || event.type === 'bank') && isChoice(before)) {
       const { bank, roll } = odds!.choice(turn.total, turn.diceLeft, canBeStolen(before));
       tally.choices++;
@@ -175,17 +177,17 @@ function tallyGame(all: readonly Step[], oddsOf: (settings: Settings) => Odds) {
   return tallies;
 }
 
-/** All six dice are used, so another meld without Next means that it was forgotten. */
-const forgotNext = ({ turn }: GameState) => turn.last === 'meld' && turn.diceLeft === 6;
-
-/** Whether Next was pressed between throws, judged by the times it shows either way. */
+/**
+ * Whether Next was pressed between throws, judged by the times it shows either way:
+ * a bust straight after a meld. After hot dice it isn't needed, as all six are thrown.
+ */
 function throwsKnown(all: readonly Step[]): boolean {
   let pressed = 0;
   let missed = 0;
   for (const { event, before } of all) {
     if (event.type === 'next') pressed++;
-    else if (event.type === 'bust' && before.turn.last === 'meld' && !before.turn.fourTwos) missed++;
-    else if (event.type === 'meld' && forgotNext(before)) missed++;
+    if (event.type !== 'bust' || before.turn.last !== 'meld' || before.turn.fourTwos) continue;
+    if (before.turn.diceLeft < DICE) missed++;
   }
   return pressed > 0 && missed <= MISSED * (pressed + missed);
 }

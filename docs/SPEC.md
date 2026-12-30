@@ -225,7 +225,7 @@ Opens from Match history. Nothing is saved for it: every figure is worked out fr
 | Four 2s | A turn, but not a bust |
 | Place handed over by a rename | The game and all its turns count for whoever holds the place at the end |
 | Removed players | The game doesn’t count for them |
-| Games for luck and skill | Only those where Next was pressed between throws. A game is left out if over a tenth of the throws that can be checked show that it was missed |
+| Games for luck and skill | Only those where Next was pressed between throws. After hot dice it isn’t needed, since all six are thrown. A game is left out if over a tenth of the throws that can be checked show that it was missed |
 | Better choice | The one worth more points on average if the rest of the turn is played well. Up to 25 points apart, either is right |
 | Banking when the next player may steal | They are expected to steal whenever that is worth more to them than a fresh turn, and to succeed unless their first throw busts |
 | Choices left out of skill | Before there are enough points to open, once banking would reach the target, in the final round, and within 1,000 points of an exact target |
