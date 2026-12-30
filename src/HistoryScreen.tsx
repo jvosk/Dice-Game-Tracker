@@ -4,7 +4,7 @@ import { points, summary, winnerText } from './describe';
 import { colourOf } from './Plot';
 import { RankedScores } from './ResultScreen';
 import type { EventLog, GameState } from './rules';
-import { deleteGame, listGames, type Store } from './storage';
+import { deleteGame, listGames, type SavedGame, type Store } from './storage';
 import { turnLog, type LogEntry } from './turnLog';
 
 interface Props {
@@ -28,14 +28,13 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
   useLayoutEffect(() => window.scrollTo(0, openAt === null ? listScroll.current : 0), [openAt]);
 
   if (open?.game) {
-    const close = () => setOpenAt(null);
-    const remove = () => {
-      deleteGame(store, open.at);
-      setGames(list);
-      close();
-    };
-    return <Match at={open.at} {...open.game} onClose={close} onDelete={remove} />;
+    return <Match at={open.at} {...open.game} onClose={() => setOpenAt(null)} />;
   }
+  const remove = (at: number) => {
+    deleteGame(store, at);
+    setGames(list);
+  };
+  const unfinished = (game: SavedGame['game']) => !!game && game.state.phase !== 'over';
   return (
     <main class="history">
       <div class="title">
@@ -45,9 +44,12 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
         </button>
       </div>
       {games.length === 0 && <p class="note">No past games on this phone yet.</p>}
+      {games.some(({ game }) => unfinished(game)) && (
+        <p class="note">Swipe an unfinished game left to delete it for good.</p>
+      )}
       <ul>
         {games.map(({ at, game }) => (
-          <li key={at}>
+          <li key={at} class={unfinished(game) ? 'swipe' : ''}>
             <button
               type="button"
               class="saved"
@@ -61,6 +63,11 @@ export function HistoryScreen({ store, playing, onClose }: Props) {
               <span>{game ? game.state.players.map((p) => p.name).join(', ') : 'Still stored on this phone'}</span>
               <span>{dates.format(at)}</span>
             </button>
+            {unfinished(game) && (
+              <button type="button" class="bust" onClick={() => remove(at)}>
+                Delete
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -75,10 +82,9 @@ interface MatchProps {
   log: EventLog;
   state: GameState;
   onClose: () => void;
-  onDelete: () => void;
 }
 
-function Match({ at, log, state, onClose, onDelete }: MatchProps) {
+function Match({ at, log, state, onClose }: MatchProps) {
   const [entries] = useState(() => turnLog(log));
   const [chart, setChart] = useState(false);
   if (chart) return <ChartScreen state={state} onClose={() => setChart(false)} />;
@@ -107,7 +113,6 @@ function Match({ at, log, state, onClose, onDelete }: MatchProps) {
       <button type="button" class="wide" onClick={() => setChart(true)}>
         Score chart
       </button>
-      {!over && <DeleteGame onDelete={onDelete} />}
       <section>
         <h2>Turn by turn</h2>
         {entries.length === 0 && <p class="note">No turns were played.</p>}
@@ -118,31 +123,6 @@ function Match({ at, log, state, onClose, onDelete }: MatchProps) {
         </ul>
       </section>
     </main>
-  );
-}
-
-/** Asks first. The question takes the button's place, so a double tap can't answer it. */
-function DeleteGame({ onDelete }: { onDelete: () => void }) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <button type="button" class="wide" onClick={() => setAsking(true)}>
-        Delete game
-      </button>
-    );
-  }
-  return (
-    <section class="confirm">
-      <p role="alert">Delete this game for good? It can’t be recovered.</p>
-      <div>
-        <button type="button" onClick={() => setAsking(false)}>
-          Keep
-        </button>
-        <button type="button" class="bust" onClick={onDelete}>
-          Delete
-        </button>
-      </div>
-    </section>
   );
 }
 

@@ -725,25 +725,36 @@ select {
   color: var(--muted);
 }
 
+/* The row scrolls sideways to a Delete button that waits past its right edge. */
+.swipe {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.swipe button {
+  flex: 0 0 96px;
+  scroll-snap-align: end;
+}
+
+.swipe .saved {
+  flex-basis: 100%;
+  scroll-snap-align: start;
+}
+
+.swipe :focus-visible {
+  outline-offset: -2px;
+}
+
 .history .players {
   flex: none;
 }
 
 .history .players ul {
   gap: 0;
-}
-
-.confirm p {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-}
-
-.confirm div {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
 }
 
 .log li {

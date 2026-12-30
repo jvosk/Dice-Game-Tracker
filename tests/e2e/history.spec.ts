@@ -4,7 +4,6 @@ import type { EventLog } from '../../src/rules';
 import { noSideways, open, press } from './page';
 import version1 from '../unit/rules/saved/version1.json' with { type: 'json' };
 
-const current = (page: Page) => page.getByRole('heading', { level: 1 });
 const games = (page: Page) => page.locator('.saved');
 const saved = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
 
@@ -95,34 +94,44 @@ test('the game being played joins the history once it ends or is replaced', asyn
   await expect(games(page).last()).toContainText('Not finished');
   await games(page).last().tap();
   await expect(page.getByTestId('log')).toHaveText('Ann was on 500, not banked');
-  await expect(page.getByRole('button')).toHaveText(['Back', 'Score chart', 'Delete game']);
+  await expect(page.getByRole('button')).toHaveText(['Back', 'Score chart']);
 });
 
-test('an unfinished game can be deleted after confirming, but a finished one can’t', async ({ page }) => {
+/** Drags a finger left across a game, as a real touch, so the browser does the scrolling. */
+async function swipe(page: Page, index: number) {
+  const box = (await games(page).nth(index).boundingBox())!;
+  const x = box.x + box.width * 0.7;
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [{ x, y }]);
+  for (let moved = 10; moved <= 120; moved += 10) await touch('touchMove', [{ x: x - moved, y }]);
+  await touch('touchEnd', []);
+}
+
+test('swiping an unfinished game shows Delete, but a finished one stays put', async ({ page }) => {
   const finished = version1[0]!.log;
   await saveGames(page, [finished, finished.slice(0, 20), finished.slice(0, 1)]);
   const before = await saved(page);
   await open(page, 'History');
-  await games(page).last().tap();
-  await expect(page.getByRole('button', { name: 'Delete game' })).toHaveCount(0);
-  await open(page, 'Back');
-
-  // A double tap asks, but doesn't delete.
-  await games(page).nth(1).tap();
-  await expect(current(page)).toHaveText('Not finished');
-  const box = (await page.getByRole('button', { name: 'Delete game' }).boundingBox())!;
-  for (let i = 0; i < 2; i++) {
-    await page.touchscreen.tap(box.x + box.width * 0.75, box.y + box.height / 2);
-  }
-  await expect(page.getByRole('alert')).toContainText('can’t be recovered');
+  const remove = page.getByRole('button', { name: 'Delete', exact: true });
+  await expect(remove).toHaveCount(2);
+  for (const button of await remove.all()) await expect(button).not.toBeInViewport();
   await noSideways(page);
-  await shot(page, 'delete');
-  await open(page, 'Keep');
-  await expect(page.getByRole('button', { name: 'Delete game' })).toBeVisible();
-  expect(await saved(page)).toBe(before);
 
-  await open(page, 'Delete game');
-  await open(page, 'Delete');
+  const { x } = (await games(page).last().boundingBox())!;
+  await swipe(page, 2);
+  expect((await games(page).last().boundingBox())!.x).toBe(x);
+
+  // The swipe alone neither deletes the game nor opens it.
+  await swipe(page, 1);
+  await expect(remove.last()).toBeInViewport({ ratio: 1 });
+  await expect(remove.first()).not.toBeInViewport();
+  expect(await saved(page)).toBe(before);
+  await shot(page, 'delete');
+
+  await remove.last().tap();
   await expect(games(page)).toHaveCount(2);
   await expect(games(page).first()).toContainText('Dec 3, 2026');
   await expect(games(page).last()).toContainText('Dec 1, 2026');
