@@ -62,6 +62,19 @@ describe('a game that is already here', () => {
     expect(to.data.get('marbles.game.1')).toBe(pack(long));
   });
 
+  it('is the same game after its players were renamed here, and keeps the names here', () => {
+    const named = (log: EventLog, name: string, person?: string) =>
+      log.map((e) =>
+        e.type === 'start' ? { ...e, players: [{ id: 'p1', name, person }, e.players[1]!] } : e,
+      ) as EventLog;
+    const to = phone(named(short, 'Josh', 'josh'));
+    const before = to.games();
+    expect(restoreBackup(to.open, fileOf(named(short, 'Joshua')))).toEqual({ ...none, same: 1 });
+    expect(to.games()).toEqual(before);
+    expect(restoreBackup(to.open, fileOf(named(long, 'Joshua')))).toEqual({ ...none, extended: 1 });
+    expect(to.data.get('marbles.game.1')).toBe(pack(named(long, 'Josh', 'josh')));
+  });
+
   it('is kept if the two went on differently, or if the one here is damaged', () => {
     const to = phone(addUndo(short, 5));
     const before = to.games();

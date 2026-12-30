@@ -190,7 +190,7 @@ Opening a game shows its rules, scores, score chart and a turn-by-turn log. Noth
 Both are on the match history screen. Export saves every game, including the one being played, to one file in the phone’s downloads. Import adds a file’s games to the ones on the phone.
 
 - Importing never removes a press saved on the phone. A game that is already here is skipped, so importing a file twice adds nothing the second time.
-- If the file’s copy of a game is the same game with more presses, the extra presses are added. If the copies differ, the phone’s copy is kept and the app says so.
+- If the file’s copy of a game is the same game with more presses, the extra presses are added. Copies that differ only in players’ names are the same game, and the phone’s names are kept. If the presses differ, the phone’s copy is kept and the app says so.
 - If the file, or any game in it, can’t be opened, nothing is imported.
 - A saved game that can’t be opened is left out of the file, and the app says so.
 

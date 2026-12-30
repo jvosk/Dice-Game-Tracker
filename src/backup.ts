@@ -61,11 +61,11 @@ export function restoreBackup(store: () => Store, text: string): Restored {
     for (const log of logs) {
       const key = gameKey(log);
       const here = all.getItem(key);
-      const outcome = here === null ? 'added' : compare(here, log);
+      const { outcome, save } = here === null ? { outcome: 'added' as const, save: log } : combine(here, log);
       count[outcome]++;
-      if (outcome === 'same' || outcome === 'different') continue;
+      if (!save) continue;
       undo.unshift(() => (here === null ? all.removeItem(key) : all.setItem(key, here)));
-      all.setItem(key, pack(log));
+      all.setItem(key, pack(save));
     }
   } catch {
     for (const step of undo) step();
@@ -107,16 +107,28 @@ function open(saved: string): EventLog {
   return log;
 }
 
-/** Logs only ever grow, so two copies of one game match for the length of the shorter. */
-function compare(here: string, log: EventLog): 'extended' | 'same' | 'different' {
+/** Merging two players rewrites who they are in saved games, so that can differ between copies. */
+const withoutNames = (events: EventLog) =>
+  JSON.stringify(events, (key, value) => (key === 'name' || key === 'person' ? undefined : value));
+
+/**
+ * Presses are only ever added to a log, so two copies of one game match for the
+ * length of the shorter. The names here are kept, even when the file has more presses.
+ */
+function combine(
+  here: string,
+  log: EventLog,
+): { outcome: 'extended' | 'same' | 'different'; save?: EventLog } {
   let mine: EventLog;
   try {
     mine = unpack(here);
   } catch {
-    return 'different';
+    return { outcome: 'different' };
   }
   const shared = Math.min(mine.length, log.length);
-  const start = (events: EventLog) => JSON.stringify(events.slice(0, shared));
-  if (start(mine) !== start(log)) return 'different';
-  return log.length > mine.length ? 'extended' : 'same';
+  if (withoutNames(mine.slice(0, shared)) !== withoutNames(log.slice(0, shared))) {
+    return { outcome: 'different' };
+  }
+  if (log.length <= mine.length) return { outcome: 'same' };
+  return { outcome: 'extended', save: [...mine, ...log.slice(mine.length)] };
 }
